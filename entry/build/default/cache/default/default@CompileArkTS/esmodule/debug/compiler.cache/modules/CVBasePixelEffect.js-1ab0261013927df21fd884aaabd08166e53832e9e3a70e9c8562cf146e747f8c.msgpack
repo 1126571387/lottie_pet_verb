@@ -1,0 +1,620 @@
+Ôr@Ÿªassertions¤code´customTransformCache¬dependencies¢id¤meta±moduleSideEffects¬originalCode±originalSourcemap«resolvedIds®sourcemapChainµsyntheticNamedExportsµtransformDependencies®transformFiles¨cacheAstÔrAÚ‘function CVBasePixelEffect(filterManager, elem) {
+  this.filterManager = filterManager;
+  this.canvasContext = elem.canvasContext;
+  this.elem = elem;
+  this._cachedImageData = null;
+  this._cachedRect = null;
+  this._cachedParamSig = '';
+}
+
+// é€åƒç´ åç½®æ•ˆæœçš„å…¬å…±åŸºç±»ï¼šè´Ÿè´£è®¡ç®—è®¾å¤‡ç©ºé—´å¤„ç†åŒºåŸŸã€ getImageData è¯»å›ã€
+// è°ƒç”¨å­ç±»æä¾›çš„ perPixelFn ä¿®æ”¹åƒç´ ã€ putImageData å†™å›ï¼Œå¹¶æŒ‰æ•ˆæœå‚æ•°/åŒºåŸŸ/å›¾å±‚è„æ ‡è®°ç¼“å­˜ç»“æœã€‚
+// é€»è¾‘å¯¹æ ‡ CVTintEffectï¼Œä¾› Tritone/ProLevels/Tint å¤ç”¨ï¼Œé¿å…é‡å¤å®ç°ã€‚
+
+// getImageData â†’ perPixelFn(data) â†’ putImageData â†’ ç¼“å­˜ã€‚
+// perPixelFn æ¥æ”¶ Uint8ClampedArrayï¼ˆRGBAï¼‰ï¼Œå°±åœ°ä¿®æ”¹ï¼›è¿”å›å€¼è¡¨ç¤ºæ˜¯å¦æˆåŠŸå†™å‡ºã€‚
+CVBasePixelEffect.prototype._applyPerPixel = function (paramSig, perPixelFn) {
+  let rect = this._resolveProcessRect();
+  if (!rect) {
+    return false;
+  }
+  if (rect.w <= 0 || rect.h <= 0) {
+    return true;
+  }
+  if (this._canReuseCache(rect, paramSig)) {
+    try {
+      this.canvasContext.putImageData(this._cachedImageData, rect.x, rect.y);
+      return true;
+    } catch (e) {
+      this._cachedImageData = null;
+    }
+  }
+  let imageData;
+  try {
+    imageData = this.canvasContext.getImageData(rect.x, rect.y, rect.w, rect.h);
+  } catch (err) {
+    return false;
+  }
+  if (!imageData || !imageData.data) {
+    return false;
+  }
+  perPixelFn(imageData.data);
+  try {
+    this.canvasContext.putImageData(imageData, rect.x, rect.y);
+  } catch (err) {
+    return false;
+  }
+  this._cachedImageData = imageData;
+  this._cachedRect = rect;
+  this._cachedParamSig = paramSig;
+  return true;
+};
+
+// è®¡ç®—è®¾å¤‡ç©ºé—´å¤„ç†åŒºåŸŸï¼šä¼˜å…ˆç”¨å›¾å±‚å†…å®¹ bboxï¼ˆé™åŸŸ getImageData/putImageDataï¼‰ï¼Œ
+// æ—  bbox æ—¶å›é€€åˆ°æ•´ç”»å¸ƒè§†å£ã€‚bbox ç» finalTransform.matï¼ˆå±€éƒ¨â†’åˆæˆï¼‰å’Œ
+// transformCanvasï¼ˆåˆæˆâ†’è®¾å¤‡ï¼‰ä¸¤çº§å˜æ¢åå– AABBï¼Œå† clamp åˆ°è§†å£ã€‚
+CVBasePixelEffect.prototype._resolveProcessRect = function () {
+  let tc = this.elem.transformCanvas;
+  if (!tc) {
+    return null;
+  }
+  let vpX = Math.floor(tc.tx);
+  let vpY = Math.floor(tc.ty);
+  let vpW = Math.floor(tc.w * tc.sx);
+  let vpH = Math.floor(tc.h * tc.sy);
+
+  let bbox = null;
+  if (typeof this.elem.getContentClipRect === 'function') {
+    bbox = this.elem.getContentClipRect();
+  }
+  if (!bbox) {
+    return { x: vpX, y: vpY, w: vpW, h: vpH };
+  }
+
+  let pad = this._getStrokePadding();
+  let padded = {
+    x: bbox.x - pad, y: bbox.y - pad,
+    w: bbox.w + pad * 2, h: bbox.h + pad * 2,
+  };
+  return this._bboxToDeviceRect(padded, tc, vpX, vpY, vpW, vpH);
+};
+
+// å°†å›¾å±‚æœ¬åœ°ç©ºé—´ bbox å››è§’ç» finalTransform.mat + transformCanvas å˜æ¢åˆ°
+// è®¾å¤‡ç©ºé—´ï¼Œå– AABB å clamp åˆ°è§†å£èŒƒå›´
+CVBasePixelEffect.prototype._bboxToDeviceRect = function (bbox, tc, vpX, vpY, vpW, vpH) {
+  let mat = this.elem.finalTransform && this.elem.finalTransform.mat;
+  let corners = [
+    [bbox.x, bbox.y], [bbox.x + bbox.w, bbox.y],
+    [bbox.x, bbox.y + bbox.h], [bbox.x + bbox.w, bbox.y + bbox.h],
+  ];
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let sx = tc.sx;
+  let sy = tc.sy;
+  let tx = tc.tx;
+  let ty = tc.ty;
+  let i;
+  for (i = 0; i < 4; i += 1) {
+    let cx = corners[i][0];
+    let cy = corners[i][1];
+    if (mat && typeof mat.applyToPointArray === 'function') {
+      let p = mat.applyToPointArray(cx, cy, 0);
+      cx = p[0];
+      cy = p[1];
+    }
+    let dx = cx * sx + tx;
+    let dy = cy * sy + ty;
+    if (dx < minX) {
+      minX = dx;
+    }
+    if (dy < minY) {
+      minY = dy;
+    }
+    if (dx > maxX) {
+      maxX = dx;
+    }
+    if (dy > maxY) {
+      maxY = dy;
+    }
+  }
+  return this._clampToDeviceRect(
+    Math.floor(minX), Math.floor(minY),
+    Math.ceil(maxX), Math.ceil(maxY), vpX, vpY, vpW, vpH);
+};
+
+// å°† AABB åƒç´ å¯¹é½å clamp åˆ°è§†å£èŒƒå›´ï¼Œè¶Šç•Œæ—¶å›é€€åˆ°æ•´è§†å£
+CVBasePixelEffect.prototype._clampToDeviceRect = function (minX, minY, maxX, maxY, vpX, vpY, vpW, vpH) {
+  let rx = minX;
+  let ry = minY;
+  let rw = maxX - rx;
+  let rh = maxY - ry;
+  let clampX = Math.max(rx, vpX);
+  let clampY = Math.max(ry, vpY);
+  let clampEndX = Math.min(rx + rw, vpX + vpW);
+  let clampEndY = Math.min(ry + rh, vpY + vpH);
+  rx = clampX;
+  ry = clampY;
+  rw = clampEndX - clampX;
+  rh = clampEndY - clampY;
+  if (rw <= 0 || rh <= 0) {
+    return { x: vpX, y: vpY, w: vpW, h: vpH };
+  }
+  return { x: rx, y: ry, w: rw, h: rh };
+};
+
+// ä¼°ç®—æè¾¹å¤–æ‰©é‡ï¼ˆå›¾å±‚æœ¬åœ°ç©ºé—´ï¼‰ï¼šè·¯å¾„é¡¶ç‚¹ bbox ä¸å«æè¾¹ï¼Œ
+// æŒ‰æœ€å¤§æè¾¹å®½åº¦çš„ä¸€åŠ + æŠ—é”¯é½¿ä½™é‡å¤–æ‰©ï¼Œé¿å…æè¾¹è¾¹ç¼˜æœªè¢«å¤„ç†ã€‚
+CVBasePixelEffect.prototype._getStrokePadding = function () {
+  let elem = this.elem;
+  if (!elem || !elem.stylesList) {
+    return 4;
+  }
+  let maxW = 0;
+  let styles = elem.stylesList;
+  let i;
+  let len = styles.length;
+  for (i = 0; i < len; i += 1) {
+    let s = styles[i];
+    if (!s || s.closed) {
+      continue;
+    }
+    let w = 0;
+    if (s.wi !== undefined) {
+      w = s.wi;
+    } else if (s.data && typeof s.data.w === 'number') {
+      w = s.data.w;
+    }
+    if (w > maxW) {
+      maxW = w;
+    }
+  }
+  return Math.max(maxW / 2 + 2, 4);
+};
+
+// åˆ¤æ–­æ˜¯å¦å¯å¤ç”¨ä¸Šä¸€å¸§å¤„ç†ç»“æœï¼šè®¾å¤‡ç©ºé—´åŒºåŸŸä¸€è‡´ã€æ•ˆæœå‚æ•°ä¸€è‡´ï¼Œ
+// ä¸”æ•ˆæœå‚æ•°/å›¾å±‚å†…å®¹/çˆ¶çº§å˜æ¢åœ¨æœ¬å¸§å‡æ— å˜åŒ–ï¼ˆclearCanvas æ¨¡å¼ä¸‹å†…å®¹è™½é‡ç»˜ï¼Œ
+// ä½†åƒç´ å®Œå…¨ä¸€è‡´ï¼Œæ•…å¤„ç†ç»“æœç›¸åŒï¼Œå¯ç›´æ¥ putImageData å†™å›ï¼‰ã€‚
+CVBasePixelEffect.prototype._canReuseCache = function (rect, paramSig) {
+  if (!this._cachedImageData || !this._cachedRect || !this._cachedParamSig) {
+    return false;
+  }
+  if (this._cachedImageData.width !== rect.w || this._cachedImageData.height !== rect.h) {
+    return false;
+  }
+  if (this._cachedRect.x !== rect.x || this._cachedRect.y !== rect.y ||
+    this._cachedRect.w !== rect.w || this._cachedRect.h !== rect.h) {
+    return false;
+  }
+  if (this._cachedParamSig !== paramSig) {
+    return false;
+  }
+  if (this.filterManager._mdf) {
+    return false;
+  }
+  let elem = this.elem;
+  if (!elem || elem._isFirstFrame || elem._mdf) {
+    return false;
+  }
+  if (elem.finalTransform && elem.finalTransform._matMdf) {
+    return false;
+  }
+  return true;
+};
+
+export default CVBasePixelEffect;
+ÂÙ´C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\elements\canvasElements\effects\CVBasePixelEffect.jsÔrB˜±isLocalDependency¯isNodeEntryFile§pkgPath§pkgNameªpkgVersion±belongProjectPath±dependencyPkgInfo¨commonjsÂÂÙsC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie¬@ohos/lottie¦2.0.38Ù6C:\workspace\project\HarmonyOS_Project\lottie_pet_verbÔrC’§pkgNameªpkgVersion¬@ohos/lottie¦2.0.38ÔrD’°hasDefaultExportªisCommonJSÃÂÃÚ‘function CVBasePixelEffect(filterManager, elem) {
+  this.filterManager = filterManager;
+  this.canvasContext = elem.canvasContext;
+  this.elem = elem;
+  this._cachedImageData = null;
+  this._cachedRect = null;
+  this._cachedParamSig = '';
+}
+
+// é€åƒç´ åç½®æ•ˆæœçš„å…¬å…±åŸºç±»ï¼šè´Ÿè´£è®¡ç®—è®¾å¤‡ç©ºé—´å¤„ç†åŒºåŸŸã€ getImageData è¯»å›ã€
+// è°ƒç”¨å­ç±»æä¾›çš„ perPixelFn ä¿®æ”¹åƒç´ ã€ putImageData å†™å›ï¼Œå¹¶æŒ‰æ•ˆæœå‚æ•°/åŒºåŸŸ/å›¾å±‚è„æ ‡è®°ç¼“å­˜ç»“æœã€‚
+// é€»è¾‘å¯¹æ ‡ CVTintEffectï¼Œä¾› Tritone/ProLevels/Tint å¤ç”¨ï¼Œé¿å…é‡å¤å®ç°ã€‚
+
+// getImageData â†’ perPixelFn(data) â†’ putImageData â†’ ç¼“å­˜ã€‚
+// perPixelFn æ¥æ”¶ Uint8ClampedArrayï¼ˆRGBAï¼‰ï¼Œå°±åœ°ä¿®æ”¹ï¼›è¿”å›å€¼è¡¨ç¤ºæ˜¯å¦æˆåŠŸå†™å‡ºã€‚
+CVBasePixelEffect.prototype._applyPerPixel = function (paramSig, perPixelFn) {
+  let rect = this._resolveProcessRect();
+  if (!rect) {
+    return false;
+  }
+  if (rect.w <= 0 || rect.h <= 0) {
+    return true;
+  }
+  if (this._canReuseCache(rect, paramSig)) {
+    try {
+      this.canvasContext.putImageData(this._cachedImageData, rect.x, rect.y);
+      return true;
+    } catch (e) {
+      this._cachedImageData = null;
+    }
+  }
+  let imageData;
+  try {
+    imageData = this.canvasContext.getImageData(rect.x, rect.y, rect.w, rect.h);
+  } catch (err) {
+    return false;
+  }
+  if (!imageData || !imageData.data) {
+    return false;
+  }
+  perPixelFn(imageData.data);
+  try {
+    this.canvasContext.putImageData(imageData, rect.x, rect.y);
+  } catch (err) {
+    return false;
+  }
+  this._cachedImageData = imageData;
+  this._cachedRect = rect;
+  this._cachedParamSig = paramSig;
+  return true;
+};
+
+// è®¡ç®—è®¾å¤‡ç©ºé—´å¤„ç†åŒºåŸŸï¼šä¼˜å…ˆç”¨å›¾å±‚å†…å®¹ bboxï¼ˆé™åŸŸ getImageData/putImageDataï¼‰ï¼Œ
+// æ—  bbox æ—¶å›é€€åˆ°æ•´ç”»å¸ƒè§†å£ã€‚bbox ç» finalTransform.matï¼ˆå±€éƒ¨â†’åˆæˆï¼‰å’Œ
+// transformCanvasï¼ˆåˆæˆâ†’è®¾å¤‡ï¼‰ä¸¤çº§å˜æ¢åå– AABBï¼Œå† clamp åˆ°è§†å£ã€‚
+CVBasePixelEffect.prototype._resolveProcessRect = function () {
+  let tc = this.elem.transformCanvas;
+  if (!tc) {
+    return null;
+  }
+  let vpX = Math.floor(tc.tx);
+  let vpY = Math.floor(tc.ty);
+  let vpW = Math.floor(tc.w * tc.sx);
+  let vpH = Math.floor(tc.h * tc.sy);
+
+  let bbox = null;
+  if (typeof this.elem.getContentClipRect === 'function') {
+    bbox = this.elem.getContentClipRect();
+  }
+  if (!bbox) {
+    return { x: vpX, y: vpY, w: vpW, h: vpH };
+  }
+
+  let pad = this._getStrokePadding();
+  let padded = {
+    x: bbox.x - pad, y: bbox.y - pad,
+    w: bbox.w + pad * 2, h: bbox.h + pad * 2,
+  };
+  return this._bboxToDeviceRect(padded, tc, vpX, vpY, vpW, vpH);
+};
+
+// å°†å›¾å±‚æœ¬åœ°ç©ºé—´ bbox å››è§’ç» finalTransform.mat + transformCanvas å˜æ¢åˆ°
+// è®¾å¤‡ç©ºé—´ï¼Œå– AABB å clamp åˆ°è§†å£èŒƒå›´
+CVBasePixelEffect.prototype._bboxToDeviceRect = function (bbox, tc, vpX, vpY, vpW, vpH) {
+  let mat = this.elem.finalTransform && this.elem.finalTransform.mat;
+  let corners = [
+    [bbox.x, bbox.y], [bbox.x + bbox.w, bbox.y],
+    [bbox.x, bbox.y + bbox.h], [bbox.x + bbox.w, bbox.y + bbox.h],
+  ];
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let sx = tc.sx;
+  let sy = tc.sy;
+  let tx = tc.tx;
+  let ty = tc.ty;
+  let i;
+  for (i = 0; i < 4; i += 1) {
+    let cx = corners[i][0];
+    let cy = corners[i][1];
+    if (mat && typeof mat.applyToPointArray === 'function') {
+      let p = mat.applyToPointArray(cx, cy, 0);
+      cx = p[0];
+      cy = p[1];
+    }
+    let dx = cx * sx + tx;
+    let dy = cy * sy + ty;
+    if (dx < minX) {
+      minX = dx;
+    }
+    if (dy < minY) {
+      minY = dy;
+    }
+    if (dx > maxX) {
+      maxX = dx;
+    }
+    if (dy > maxY) {
+      maxY = dy;
+    }
+  }
+  return this._clampToDeviceRect(
+    Math.floor(minX), Math.floor(minY),
+    Math.ceil(maxX), Math.ceil(maxY), vpX, vpY, vpW, vpH);
+};
+
+// å°† AABB åƒç´ å¯¹é½å clamp åˆ°è§†å£èŒƒå›´ï¼Œè¶Šç•Œæ—¶å›é€€åˆ°æ•´è§†å£
+CVBasePixelEffect.prototype._clampToDeviceRect = function (minX, minY, maxX, maxY, vpX, vpY, vpW, vpH) {
+  let rx = minX;
+  let ry = minY;
+  let rw = maxX - rx;
+  let rh = maxY - ry;
+  let clampX = Math.max(rx, vpX);
+  let clampY = Math.max(ry, vpY);
+  let clampEndX = Math.min(rx + rw, vpX + vpW);
+  let clampEndY = Math.min(ry + rh, vpY + vpH);
+  rx = clampX;
+  ry = clampY;
+  rw = clampEndX - clampX;
+  rh = clampEndY - clampY;
+  if (rw <= 0 || rh <= 0) {
+    return { x: vpX, y: vpY, w: vpW, h: vpH };
+  }
+  return { x: rx, y: ry, w: rw, h: rh };
+};
+
+// ä¼°ç®—æè¾¹å¤–æ‰©é‡ï¼ˆå›¾å±‚æœ¬åœ°ç©ºé—´ï¼‰ï¼šè·¯å¾„é¡¶ç‚¹ bbox ä¸å«æè¾¹ï¼Œ
+// æŒ‰æœ€å¤§æè¾¹å®½åº¦çš„ä¸€åŠ + æŠ—é”¯é½¿ä½™é‡å¤–æ‰©ï¼Œé¿å…æè¾¹è¾¹ç¼˜æœªè¢«å¤„ç†ã€‚
+CVBasePixelEffect.prototype._getStrokePadding = function () {
+  let elem = this.elem;
+  if (!elem || !elem.stylesList) {
+    return 4;
+  }
+  let maxW = 0;
+  let styles = elem.stylesList;
+  let i;
+  let len = styles.length;
+  for (i = 0; i < len; i += 1) {
+    let s = styles[i];
+    if (!s || s.closed) {
+      continue;
+    }
+    let w = 0;
+    if (s.wi !== undefined) {
+      w = s.wi;
+    } else if (s.data && typeof s.data.w === 'number') {
+      w = s.data.w;
+    }
+    if (w > maxW) {
+      maxW = w;
+    }
+  }
+  return Math.max(maxW / 2 + 2, 4);
+};
+
+// åˆ¤æ–­æ˜¯å¦å¯å¤ç”¨ä¸Šä¸€å¸§å¤„ç†ç»“æœï¼šè®¾å¤‡ç©ºé—´åŒºåŸŸä¸€è‡´ã€æ•ˆæœå‚æ•°ä¸€è‡´ï¼Œ
+// ä¸”æ•ˆæœå‚æ•°/å›¾å±‚å†…å®¹/çˆ¶çº§å˜æ¢åœ¨æœ¬å¸§å‡æ— å˜åŒ–ï¼ˆclearCanvas æ¨¡å¼ä¸‹å†…å®¹è™½é‡ç»˜ï¼Œ
+// ä½†åƒç´ å®Œå…¨ä¸€è‡´ï¼Œæ•…å¤„ç†ç»“æœç›¸åŒï¼Œå¯ç›´æ¥ putImageData å†™å›ï¼‰ã€‚
+CVBasePixelEffect.prototype._canReuseCache = function (rect, paramSig) {
+  if (!this._cachedImageData || !this._cachedRect || !this._cachedParamSig) {
+    return false;
+  }
+  if (this._cachedImageData.width !== rect.w || this._cachedImageData.height !== rect.h) {
+    return false;
+  }
+  if (this._cachedRect.x !== rect.x || this._cachedRect.y !== rect.y ||
+    this._cachedRect.w !== rect.w || this._cachedRect.h !== rect.h) {
+    return false;
+  }
+  if (this._cachedParamSig !== paramSig) {
+    return false;
+  }
+  if (this.filterManager._mdf) {
+    return false;
+  }
+  let elem = this.elem;
+  if (!elem || elem._isFirstFrame || elem._mdf) {
+    return false;
+  }
+  if (elem.finalTransform && elem.finalTransform._matMdf) {
+    return false;
+  }
+  return true;
+};
+
+export default CVBasePixelEffect;
+ÔrE•§version¨mappings¥names§sources®sourcesContentÜ Ï‘”    ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”  	 ‘”  
+ ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”    ‘”  ! ‘”  " ‘”  # ‘”  $ ‘”  % ‘”  & ‘”  ' ‘”  ( ‘”  ) ‘”  * ‘”  + ‘”  , ‘”  - ‘”  . ‘”  / ‘”  0 ‘”  1 ‘”  2 ‘”  3 ‘”  4 ‘”  5 ‘”  6 ‘”  7 ‘”  8 ‘”  9 ‘”  : ‘”  ; ‘”  < ‘”  = ‘”  > ‘”  ? ‘”  Ì@ ‘”  ÌA ‘”  ÌB ‘”  ÌC ‘”  ÌD ‘”  ÌE ‘”  ÌF ‘”  ÌG ‘”  ÌH ‘”  ÌI ‘”  ÌJ ‘”  ÌK ‘”  ÌL ‘”  ÌM ‘”  ÌN ‘”  ÌO ‘”  ÌP ‘”  ÌQ ‘”  ÌR ‘”  ÌS ‘”  ÌT ‘”  ÌU ‘”  ÌV ‘”  ÌW ‘”  ÌX ‘”  ÌY ‘”  ÌZ ‘”  Ì[ ‘”  Ì\ ‘”  Ì] ‘”  Ì^ ‘”  Ì_ ‘”  Ì` ‘”  Ìa ‘”  Ìb ‘”  Ìc ‘”  Ìd ‘”  Ìe ‘”  Ìf ‘”  Ìg ‘”  Ìh ‘”  Ìi ‘”  Ìj ‘”  Ìk ‘”  Ìl ‘”  Ìm ‘”  Ìn ‘”  Ìo ‘”  Ìp ‘”  Ìq ‘”  Ìr ‘”  Ìs ‘”  Ìt ‘”  Ìu ‘”  Ìv ‘”  Ìw ‘”  Ìx ‘”  Ìy ‘”  Ìz ‘”  Ì{ ‘”  Ì| ‘”  Ì} ‘”  Ì~ ‘”  Ì ‘”  Ì€ ‘”  Ì ‘”  Ì‚ ‘”  Ìƒ ‘”  Ì„ ‘”  Ì… ‘”  Ì† ‘”  Ì‡ ‘”  Ìˆ ‘”  Ì‰ ‘”  ÌŠ ‘”  Ì‹ ‘”  ÌŒ ‘”  Ì ‘”  Ì ‘”  Ì ‘”  Ì ‘”  Ì‘ ‘”  Ì’ ‘”  Ì“ ‘”  Ì” ‘”  Ì• ‘”  Ì– ‘”  Ì— ‘”  Ì˜ ‘”  Ì™ ‘”  Ìš ‘”  Ì› ‘”  Ìœ ‘”  Ì ‘”  Ì ‘”  ÌŸ ‘”  Ì  ‘”  Ì¡ ‘”  Ì¢ ‘”  Ì£ ‘”  Ì¤ ‘”  Ì¥ ‘”  Ì¦ ‘”  Ì§ ‘”  Ì¨ ‘”  Ì© ‘”  Ìª ‘”  Ì« ‘”  Ì¬ ‘”  Ì­ ‘”  Ì® ‘”  Ì¯ ‘”  Ì° ‘”  Ì± ‘”  Ì² ‘”  Ì³ ‘”  Ì´ ‘”  Ìµ ‘”  Ì¶ ‘”  Ì· ‘”  Ì¸ ‘”  Ì¹ ‘”  Ìº ‘”  Ì» ‘”  Ì¼ ‘”  Ì½ ‘”  Ì¾ ‘”  Ì¿ ‘”  ÌÀ ‘”  ÌÁ ‘”  ÌÂ ‘”  ÌÃ ‘”  ÌÄ ‘”  ÌÅ ‘”  ÌÆ ‘”  ÌÇ ‘”  ÌÈ ‘”  ÌÉ ‘”  ÌÊ ‘”  ÌË ‘”  ÌÌ ‘”  ÌÍ ‘Ù´C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\elements\canvasElements\effects\CVBasePixelEffect.js‘Ú‘function CVBasePixelEffect(filterManager, elem) {
+  this.filterManager = filterManager;
+  this.canvasContext = elem.canvasContext;
+  this.elem = elem;
+  this._cachedImageData = null;
+  this._cachedRect = null;
+  this._cachedParamSig = '';
+}
+
+// é€åƒç´ åç½®æ•ˆæœçš„å…¬å…±åŸºç±»ï¼šè´Ÿè´£è®¡ç®—è®¾å¤‡ç©ºé—´å¤„ç†åŒºåŸŸã€ getImageData è¯»å›ã€
+// è°ƒç”¨å­ç±»æä¾›çš„ perPixelFn ä¿®æ”¹åƒç´ ã€ putImageData å†™å›ï¼Œå¹¶æŒ‰æ•ˆæœå‚æ•°/åŒºåŸŸ/å›¾å±‚è„æ ‡è®°ç¼“å­˜ç»“æœã€‚
+// é€»è¾‘å¯¹æ ‡ CVTintEffectï¼Œä¾› Tritone/ProLevels/Tint å¤ç”¨ï¼Œé¿å…é‡å¤å®ç°ã€‚
+
+// getImageData â†’ perPixelFn(data) â†’ putImageData â†’ ç¼“å­˜ã€‚
+// perPixelFn æ¥æ”¶ Uint8ClampedArrayï¼ˆRGBAï¼‰ï¼Œå°±åœ°ä¿®æ”¹ï¼›è¿”å›å€¼è¡¨ç¤ºæ˜¯å¦æˆåŠŸå†™å‡ºã€‚
+CVBasePixelEffect.prototype._applyPerPixel = function (paramSig, perPixelFn) {
+  let rect = this._resolveProcessRect();
+  if (!rect) {
+    return false;
+  }
+  if (rect.w <= 0 || rect.h <= 0) {
+    return true;
+  }
+  if (this._canReuseCache(rect, paramSig)) {
+    try {
+      this.canvasContext.putImageData(this._cachedImageData, rect.x, rect.y);
+      return true;
+    } catch (e) {
+      this._cachedImageData = null;
+    }
+  }
+  let imageData;
+  try {
+    imageData = this.canvasContext.getImageData(rect.x, rect.y, rect.w, rect.h);
+  } catch (err) {
+    return false;
+  }
+  if (!imageData || !imageData.data) {
+    return false;
+  }
+  perPixelFn(imageData.data);
+  try {
+    this.canvasContext.putImageData(imageData, rect.x, rect.y);
+  } catch (err) {
+    return false;
+  }
+  this._cachedImageData = imageData;
+  this._cachedRect = rect;
+  this._cachedParamSig = paramSig;
+  return true;
+};
+
+// è®¡ç®—è®¾å¤‡ç©ºé—´å¤„ç†åŒºåŸŸï¼šä¼˜å…ˆç”¨å›¾å±‚å†…å®¹ bboxï¼ˆé™åŸŸ getImageData/putImageDataï¼‰ï¼Œ
+// æ—  bbox æ—¶å›é€€åˆ°æ•´ç”»å¸ƒè§†å£ã€‚bbox ç» finalTransform.matï¼ˆå±€éƒ¨â†’åˆæˆï¼‰å’Œ
+// transformCanvasï¼ˆåˆæˆâ†’è®¾å¤‡ï¼‰ä¸¤çº§å˜æ¢åå– AABBï¼Œå† clamp åˆ°è§†å£ã€‚
+CVBasePixelEffect.prototype._resolveProcessRect = function () {
+  let tc = this.elem.transformCanvas;
+  if (!tc) {
+    return null;
+  }
+  let vpX = Math.floor(tc.tx);
+  let vpY = Math.floor(tc.ty);
+  let vpW = Math.floor(tc.w * tc.sx);
+  let vpH = Math.floor(tc.h * tc.sy);
+
+  let bbox = null;
+  if (typeof this.elem.getContentClipRect === 'function') {
+    bbox = this.elem.getContentClipRect();
+  }
+  if (!bbox) {
+    return { x: vpX, y: vpY, w: vpW, h: vpH };
+  }
+
+  let pad = this._getStrokePadding();
+  let padded = {
+    x: bbox.x - pad, y: bbox.y - pad,
+    w: bbox.w + pad * 2, h: bbox.h + pad * 2,
+  };
+  return this._bboxToDeviceRect(padded, tc, vpX, vpY, vpW, vpH);
+};
+
+// å°†å›¾å±‚æœ¬åœ°ç©ºé—´ bbox å››è§’ç» finalTransform.mat + transformCanvas å˜æ¢åˆ°
+// è®¾å¤‡ç©ºé—´ï¼Œå– AABB å clamp åˆ°è§†å£èŒƒå›´
+CVBasePixelEffect.prototype._bboxToDeviceRect = function (bbox, tc, vpX, vpY, vpW, vpH) {
+  let mat = this.elem.finalTransform && this.elem.finalTransform.mat;
+  let corners = [
+    [bbox.x, bbox.y], [bbox.x + bbox.w, bbox.y],
+    [bbox.x, bbox.y + bbox.h], [bbox.x + bbox.w, bbox.y + bbox.h],
+  ];
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let sx = tc.sx;
+  let sy = tc.sy;
+  let tx = tc.tx;
+  let ty = tc.ty;
+  let i;
+  for (i = 0; i < 4; i += 1) {
+    let cx = corners[i][0];
+    let cy = corners[i][1];
+    if (mat && typeof mat.applyToPointArray === 'function') {
+      let p = mat.applyToPointArray(cx, cy, 0);
+      cx = p[0];
+      cy = p[1];
+    }
+    let dx = cx * sx + tx;
+    let dy = cy * sy + ty;
+    if (dx < minX) {
+      minX = dx;
+    }
+    if (dy < minY) {
+      minY = dy;
+    }
+    if (dx > maxX) {
+      maxX = dx;
+    }
+    if (dy > maxY) {
+      maxY = dy;
+    }
+  }
+  return this._clampToDeviceRect(
+    Math.floor(minX), Math.floor(minY),
+    Math.ceil(maxX), Math.ceil(maxY), vpX, vpY, vpW, vpH);
+};
+
+// å°† AABB åƒç´ å¯¹é½å clamp åˆ°è§†å£èŒƒå›´ï¼Œè¶Šç•Œæ—¶å›é€€åˆ°æ•´è§†å£
+CVBasePixelEffect.prototype._clampToDeviceRect = function (minX, minY, maxX, maxY, vpX, vpY, vpW, vpH) {
+  let rx = minX;
+  let ry = minY;
+  let rw = maxX - rx;
+  let rh = maxY - ry;
+  let clampX = Math.max(rx, vpX);
+  let clampY = Math.max(ry, vpY);
+  let clampEndX = Math.min(rx + rw, vpX + vpW);
+  let clampEndY = Math.min(ry + rh, vpY + vpH);
+  rx = clampX;
+  ry = clampY;
+  rw = clampEndX - clampX;
+  rh = clampEndY - clampY;
+  if (rw <= 0 || rh <= 0) {
+    return { x: vpX, y: vpY, w: vpW, h: vpH };
+  }
+  return { x: rx, y: ry, w: rw, h: rh };
+};
+
+// ä¼°ç®—æè¾¹å¤–æ‰©é‡ï¼ˆå›¾å±‚æœ¬åœ°ç©ºé—´ï¼‰ï¼šè·¯å¾„é¡¶ç‚¹ bbox ä¸å«æè¾¹ï¼Œ
+// æŒ‰æœ€å¤§æè¾¹å®½åº¦çš„ä¸€åŠ + æŠ—é”¯é½¿ä½™é‡å¤–æ‰©ï¼Œé¿å…æè¾¹è¾¹ç¼˜æœªè¢«å¤„ç†ã€‚
+CVBasePixelEffect.prototype._getStrokePadding = function () {
+  let elem = this.elem;
+  if (!elem || !elem.stylesList) {
+    return 4;
+  }
+  let maxW = 0;
+  let styles = elem.stylesList;
+  let i;
+  let len = styles.length;
+  for (i = 0; i < len; i += 1) {
+    let s = styles[i];
+    if (!s || s.closed) {
+      continue;
+    }
+    let w = 0;
+    if (s.wi !== undefined) {
+      w = s.wi;
+    } else if (s.data && typeof s.data.w === 'number') {
+      w = s.data.w;
+    }
+    if (w > maxW) {
+      maxW = w;
+    }
+  }
+  return Math.max(maxW / 2 + 2, 4);
+};
+
+// åˆ¤æ–­æ˜¯å¦å¯å¤ç”¨ä¸Šä¸€å¸§å¤„ç†ç»“æœï¼šè®¾å¤‡ç©ºé—´åŒºåŸŸä¸€è‡´ã€æ•ˆæœå‚æ•°ä¸€è‡´ï¼Œ
+// ä¸”æ•ˆæœå‚æ•°/å›¾å±‚å†…å®¹/çˆ¶çº§å˜æ¢åœ¨æœ¬å¸§å‡æ— å˜åŒ–ï¼ˆclearCanvas æ¨¡å¼ä¸‹å†…å®¹è™½é‡ç»˜ï¼Œ
+// ä½†åƒç´ å®Œå…¨ä¸€è‡´ï¼Œæ•…å¤„ç†ç»“æœç›¸åŒï¼Œå¯ç›´æ¥ putImageData å†™å›ï¼‰ã€‚
+CVBasePixelEffect.prototype._canReuseCache = function (rect, paramSig) {
+  if (!this._cachedImageData || !this._cachedRect || !this._cachedParamSig) {
+    return false;
+  }
+  if (this._cachedImageData.width !== rect.w || this._cachedImageData.height !== rect.h) {
+    return false;
+  }
+  if (this._cachedRect.x !== rect.x || this._cachedRect.y !== rect.y ||
+    this._cachedRect.w !== rect.w || this._cachedRect.h !== rect.h) {
+    return false;
+  }
+  if (this._cachedParamSig !== paramSig) {
+    return false;
+  }
+  if (this.filterManager._mdf) {
+    return false;
+  }
+  let elem = this.elem;
+  if (!elem || elem._isFirstFrame || elem._mdf) {
+    return false;
+  }
+  if (elem.finalTransform && elem.finalTransform._matMdf) {
+    return false;
+  }
+  return true;
+};
+
+export default CVBasePixelEffect;
+A‘ÔrF’§missing¦pluginÃ¦genAbcÂÔ  ÔrG”²dynamicImportCache¹exportAllDeclarationCache»exportNamedDeclarationCache«importCache

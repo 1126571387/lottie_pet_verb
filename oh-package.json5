@@ -1,0 +1,9 @@
+{
+  "modelVersion": "5.1.0",
+  "description": "Lottie 表宠动画实验室",
+  // 整个工程只需要一个第三方库：Lottie
+  "dependencies": {
+    "@ohos/lottie": "^2.0.32"
+  },
+  "devDependencies": {}
+}

@@ -1,0 +1,909 @@
+Ôr@Ÿªassertions¤code´customTransformCache¬dependencies¢id¤meta±moduleSideEffects¬originalCode±originalSourcemap«resolvedIds®sourcemapChainµsyntheticNamedExportsµtransformDependencies®transformFiles¨cacheAstÔrAÚ&hfunction CVTintEffect(filterManager, elem) {
+  this.filterManager = filterManager;
+  this.canvasContext = elem.canvasContext;
+  this.elem = elem;
+  this._cachedImageData = null;
+  this._cachedRect = null;
+  this._cachedParamSig = '';
+}
+
+// Tint æ•ˆæœï¼ˆty:20ï¼‰ï¼šå°†å›¾å±‚æŒ‰äº®åº¦ä» Map Black To çº¿æ€§æ˜ å°„åˆ° Map White Toï¼Œ
+// å¹¶æŒ‰ Amount to Tint åœ¨åŸå›¾ä¸æ˜ å°„ç»“æœé—´æ··åˆã€‚
+// é»‘ç™½æ˜ å°„è‰²ç›¸åŒæ—¶ç­‰ä»·äºæ•´ä½“é‡ç»˜ä¸ºè¯¥é¢œè‰²ï¼ˆä¿æŒå½¢çŠ¶ä¸ alphaï¼‰ï¼Œä¸ AE Tint ä¸€è‡´ã€‚
+CVTintEffect.prototype.applyAfterContent = function () {
+  let blackProp = this.filterManager.effectElements[0];
+  let whiteProp = this.filterManager.effectElements[1];
+  let amountProp = this.filterManager.effectElements[2];
+  if (!blackProp || !whiteProp || !amountProp) {
+    return;
+  }
+  let colorBlack = blackProp.p.v;
+  let colorWhite = whiteProp.p.v;
+  let amount = amountProp.p.v / 100;
+  if (!colorBlack || !colorWhite || amount <= 0) {
+    return;
+  }
+
+  // é»‘ç™½æ˜ å°„è‰²ç›¸åŒä¸”ä¸ºå…¨é‡æ—¶ï¼Œç›´æ¥æ•´ä½“é‡ç»˜ä¸ºè¯¥é¢œè‰²ï¼ˆå¿«é€Ÿè·¯å¾„ï¼Œä¿æŒå½¢çŠ¶ä¸åŸ alphaï¼‰
+  if (colorsAlmostEqual(colorBlack, colorWhite) && amount >= 0.999) {
+    this.applyUniformTint(colorBlack, 1);
+    return;
+  }
+
+  // å…¶ä½™æƒ…å†µé€åƒç´ ç²¾ç¡®é‡æ˜ å°„ï¼šout_c = (W_c - B_c) * S_c + B_cï¼Œå†æŒ‰ amount ä¸åŸå›¾æ··åˆ
+  if (!this.applyPerPixelTint(colorBlack, colorWhite, amount)) {
+    // åƒç´ è¯»å›å¤±è´¥æ—¶é€€åŒ–ä¸ºæŒ‰ç™½è‰²æ˜ å°„è‰²æ•´ä½“é‡ç»˜ï¼Œä¿è¯ä¸å´©æºƒ
+    this.applyUniformTint(colorWhite, amount);
+  }
+};
+
+// æ•´ä½“é‡ç»˜ä¸ºæŒ‡å®šé¢œè‰²ï¼ˆsource-in ä»…åœ¨åŸæœ‰å†…å®¹åŒºåŸŸç€è‰²ï¼Œä¿æŒå½¢çŠ¶ä¸ alphaï¼‰
+CVTintEffect.prototype.applyUniformTint = function (color, amount) {
+  let r = Math.round(color[0] * 255);
+  let g = Math.round(color[1] * 255);
+  let b = Math.round(color[2] * 255);
+  let a = (color[3] !== undefined ? color[3] : 1) * amount;
+  if (a <= 0) {
+    return;
+  }
+  this.canvasContext.globalCompositeOperation = 'source-in';
+  this.canvasContext.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+  this.canvasContext.fillRect(-100000, -100000, 200000, 200000);
+  this.canvasContext.globalCompositeOperation = 'source-over';
+};
+
+// é€åƒç´ çº¿æ€§é‡æ˜ å°„ï¼Œalpha ä¿æŒä¸å˜
+CVTintEffect.prototype.applyPerPixelTint = function (colorBlack, colorWhite, amount) {
+  let rect = this._resolveProcessRect();
+  if (!rect) {
+    return false;
+  }
+  if (rect.w <= 0 || rect.h <= 0) {
+    return true;
+  }
+
+  let paramSig = this._paramSignature(colorBlack, colorWhite, amount);
+
+  // æ•ˆæœå‚æ•°ã€å›¾å±‚å†…å®¹ã€å˜æ¢å‡æœªå˜åŒ–æ—¶ï¼Œç›´æ¥å†™å›ä¸Šä¸€å¸§çš„ç€è‰²ç»“æœï¼Œ
+  // è·³è¿‡ getImageData è¯»å› + JS é€åƒç´ å¾ªç¯ï¼ˆå¯¹åº” SVG ç‰ˆ _mdf è„æ ‡è®°ä¼˜åŒ–ï¼‰ã€‚
+  if (this._canReuseCache(rect, paramSig)) {
+    try {
+      this.canvasContext.putImageData(this._cachedImageData, rect.x, rect.y);
+      return true;
+    } catch (e) {
+      this._cachedImageData = null;
+    }
+  }
+
+  return this._processPixels(rect, paramSig, colorBlack, colorWhite, amount);
+};
+
+// getImageData è¯»å› â†’ é€åƒç´ çº¿æ€§é‡æ˜ å°„ â†’ putImageData å†™å› â†’ ç¼“å­˜ç»“æœ
+CVTintEffect.prototype._processPixels = function (rect, paramSig, colorBlack, colorWhite, amount) {
+  let imageData;
+  try {
+    imageData = this.canvasContext.getImageData(rect.x, rect.y, rect.w, rect.h);
+  } catch (err) {
+    return false;
+  }
+  if (!imageData || !imageData.data) {
+    return false;
+  }
+  let data = imageData.data;
+  let bR = colorBlack[0];
+  let bG = colorBlack[1];
+  let bB = colorBlack[2];
+  let wR = colorWhite[0];
+  let wG = colorWhite[1];
+  let wB = colorWhite[2];
+  // S_c ä¸º 0-255ï¼ŒW/B ä¸º 0-1ï¼šout_c = (W_c - B_c) * s + B_c * 255
+  // final_c = (1-amount) * s + amount * out_c
+  let keep = 1 - amount;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] === 0) {
+      continue;
+    }
+    let sr = data[i];
+    let sg = data[i + 1];
+    let sb = data[i + 2];
+    let lum = (sr + sg + sb) / 3; // ä¸ SVG linearFilter çš„ 0.3333 æƒé‡ä¸€è‡´
+    let outR = (wR - bR) * lum + bR * 255;
+    let outG = (wG - bG) * lum + bG * 255;
+    let outB = (wB - bB) * lum + bB * 255;
+    data[i] = keep * sr + amount * outR;
+    data[i + 1] = keep * sg + amount * outG;
+    data[i + 2] = keep * sb + amount * outB;
+
+  }
+  try {
+    this.canvasContext.putImageData(imageData, rect.x, rect.y);
+  } catch (err) {
+    return false;
+  }
+
+  this._cachedImageData = imageData;
+  this._cachedRect = rect;
+  this._cachedParamSig = paramSig;
+  return true;
+};
+
+// è®¡ç®—è®¾å¤‡ç©ºé—´å¤„ç†åŒºåŸŸï¼šä¼˜å…ˆç”¨å›¾å±‚å†…å®¹ bboxï¼ˆé™åŸŸ getImageData/putImageDataï¼‰ï¼Œ
+// æ—  bbox æ—¶å›é€€åˆ°æ•´ç”»å¸ƒè§†å£ã€‚bbox ç» finalTransform.matï¼ˆå±€éƒ¨â†’åˆæˆï¼‰å’Œ
+// transformCanvasï¼ˆåˆæˆâ†’è®¾å¤‡ï¼‰ä¸¤çº§å˜æ¢åå– AABBï¼Œå† clamp åˆ°è§†å£ã€‚
+CVTintEffect.prototype._resolveProcessRect = function () {
+  let tc = this.elem.transformCanvas;
+  if (!tc) {
+    return null;
+  }
+  let vpX = Math.floor(tc.tx);
+  let vpY = Math.floor(tc.ty);
+  let vpW = Math.floor(tc.w * tc.sx);
+  let vpH = Math.floor(tc.h * tc.sy);
+
+  let bbox = null;
+  if (typeof this.elem.getContentClipRect === 'function') {
+    bbox = this.elem.getContentClipRect();
+  }
+  if (!bbox) {
+    return { x: vpX, y: vpY, w: vpW, h: vpH };
+  }
+
+  let pad = this._getStrokePadding();
+  let padded = {
+    x: bbox.x - pad, y: bbox.y - pad,
+    w: bbox.w + pad * 2, h: bbox.h + pad * 2,
+  };
+  return this._bboxToDeviceRect(padded, tc, vpX, vpY, vpW, vpH);
+};
+
+// å°†å›¾å±‚æœ¬åœ°ç©ºé—´ bbox å››è§’ç» finalTransform.mat + transformCanvas å˜æ¢åˆ°
+// è®¾å¤‡ç©ºé—´ï¼Œå– AABB å clamp åˆ°è§†å£èŒƒå›´
+CVTintEffect.prototype._bboxToDeviceRect = function (bbox, tc, vpX, vpY, vpW, vpH) {
+  let mat = this.elem.finalTransform && this.elem.finalTransform.mat;
+  let corners = [
+    [bbox.x, bbox.y], [bbox.x + bbox.w, bbox.y],
+    [bbox.x, bbox.y + bbox.h], [bbox.x + bbox.w, bbox.y + bbox.h],
+  ];
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let sx = tc.sx;
+  let sy = tc.sy;
+  let tx = tc.tx;
+  let ty = tc.ty;
+  let i;
+  for (i = 0; i < 4; i += 1) {
+    let cx = corners[i][0];
+    let cy = corners[i][1];
+    if (mat && typeof mat.applyToPointArray === 'function') {
+      let p = mat.applyToPointArray(cx, cy, 0);
+      cx = p[0];
+      cy = p[1];
+    }
+    let dx = cx * sx + tx;
+    let dy = cy * sy + ty;
+    if (dx < minX) {
+      minX = dx;
+    }
+    if (dy < minY) {
+      minY = dy;
+    }
+    if (dx > maxX) {
+      maxX = dx;
+    }
+    if (dy > maxY) {
+      maxY = dy;
+    }
+  }
+  return this._clampToDeviceRect(
+    Math.floor(minX), Math.floor(minY),
+    Math.ceil(maxX), Math.ceil(maxY), vpX, vpY, vpW, vpH);
+};
+
+// å°† AABB åƒç´ å¯¹é½å clamp åˆ°è§†å£èŒƒå›´ï¼Œè¶Šç•Œæ—¶å›é€€åˆ°æ•´è§†å£
+CVTintEffect.prototype._clampToDeviceRect = function (minX, minY, maxX, maxY, vpX, vpY, vpW, vpH) {
+  let rx = minX;
+  let ry = minY;
+  let rw = maxX - rx;
+  let rh = maxY - ry;
+  let clampX = Math.max(rx, vpX);
+  let clampY = Math.max(ry, vpY);
+  let clampEndX = Math.min(rx + rw, vpX + vpW);
+  let clampEndY = Math.min(ry + rh, vpY + vpH);
+  rx = clampX;
+  ry = clampY;
+  rw = clampEndX - clampX;
+  rh = clampEndY - clampY;
+  if (rw <= 0 || rh <= 0) {
+    return { x: vpX, y: vpY, w: vpW, h: vpH };
+  }
+  return { x: rx, y: ry, w: rw, h: rh };
+};
+
+// ä¼°ç®—æè¾¹å¤–æ‰©é‡ï¼ˆå›¾å±‚æœ¬åœ°ç©ºé—´ï¼‰ï¼šè·¯å¾„é¡¶ç‚¹ bbox ä¸å«æè¾¹ï¼Œ
+// æŒ‰æœ€å¤§æè¾¹å®½åº¦çš„ä¸€åŠ + æŠ—é”¯é½¿ä½™é‡å¤–æ‰©ï¼Œé¿å…æè¾¹è¾¹ç¼˜æœªè¢«ç€è‰²ã€‚
+CVTintEffect.prototype._getStrokePadding = function () {
+  let elem = this.elem;
+  if (!elem || !elem.stylesList) {
+    return 4;
+  }
+  let maxW = 0;
+  let styles = elem.stylesList;
+  let i;
+  let len = styles.length;
+  for (i = 0; i < len; i += 1) {
+    let s = styles[i];
+    if (!s || s.closed) {
+      continue;
+    }
+    let w = 0;
+    if (s.wi !== undefined) {
+      w = s.wi;
+    } else if (s.data && typeof s.data.w === 'number') {
+      w = s.data.w;
+    }
+    if (w > maxW) {
+      maxW = w;
+    }
+  }
+  return Math.max(maxW / 2 + 2, 4);
+};
+
+// æ•ˆæœå‚æ•°ç­¾åï¼šç”¨äºå¿«é€Ÿåˆ¤æ–­å‚æ•°æ˜¯å¦å˜åŒ–
+CVTintEffect.prototype._paramSignature = function (colorBlack, colorWhite, amount) {
+  return colorBlack[0] + ',' + colorBlack[1] + ',' + colorBlack[2] + ',' +
+    (colorBlack[3] !== undefined ? colorBlack[3] : 1) + '|' +
+    colorWhite[0] + ',' + colorWhite[1] + ',' + colorWhite[2] + ',' +
+    (colorWhite[3] !== undefined ? colorWhite[3] : 1) + '|' + amount;
+};
+
+// åˆ¤æ–­æ˜¯å¦å¯å¤ç”¨ä¸Šä¸€å¸§ç€è‰²ç»“æœï¼šè®¾å¤‡ç©ºé—´åŒºåŸŸä¸€è‡´ã€æ•ˆæœå‚æ•°ä¸€è‡´ï¼Œ
+// ä¸”æ•ˆæœå‚æ•°/å›¾å±‚å†…å®¹/çˆ¶çº§å˜æ¢åœ¨æœ¬å¸§å‡æ— å˜åŒ–ï¼ˆclearCanvas æ¨¡å¼ä¸‹å†…å®¹è™½é‡ç»˜ï¼Œ
+// ä½†åƒç´ å®Œå…¨ä¸€è‡´ï¼Œæ•…ç€è‰²ç»“æœç›¸åŒï¼Œå¯ç›´æ¥ putImageData å†™å›ï¼‰ã€‚
+CVTintEffect.prototype._canReuseCache = function (rect, paramSig) {
+  if (!this._cachedImageData || !this._cachedRect || !this._cachedParamSig) {
+    return false;
+  }
+  if (this._cachedImageData.width !== rect.w || this._cachedImageData.height !== rect.h) {
+    return false;
+  }
+  if (this._cachedRect.x !== rect.x || this._cachedRect.y !== rect.y ||
+    this._cachedRect.w !== rect.w || this._cachedRect.h !== rect.h) {
+    return false;
+  }
+  if (this._cachedParamSig !== paramSig) {
+    return false;
+  }
+  if (this.filterManager._mdf) {
+    return false;
+  }
+  let elem = this.elem;
+  if (!elem || elem._isFirstFrame || elem._mdf) {
+    return false;
+  }
+  if (elem.finalTransform && elem.finalTransform._matMdf) {
+    return false;
+  }
+  return true;
+};
+
+// RGB ä¸‰é€šé“å®¹å·®å†…è§†ä¸ºåŒè‰²ï¼ˆlottie é¢œè‰²ä¸ºæµ®ç‚¹ï¼‰
+function colorsAlmostEqual(c1, c2) {
+  if (!c1 || !c2) {
+    return false;
+  }
+  let eps = 1 / 255;
+  return Math.abs(c1[0] - c2[0]) < eps &&
+    Math.abs(c1[1] - c2[1]) < eps &&
+    Math.abs(c1[2] - c2[2]) < eps;
+}
+
+export default CVTintEffect;
+ÂÙ¯C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\elements\canvasElements\effects\CVTintEffect.jsÔrB˜±isLocalDependency¯isNodeEntryFile§pkgPath§pkgNameªpkgVersion±belongProjectPath±dependencyPkgInfo¨commonjsÂÂÙsC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie¬@ohos/lottie¦2.0.38Ù6C:\workspace\project\HarmonyOS_Project\lottie_pet_verbÔrC’§pkgNameªpkgVersion¬@ohos/lottie¦2.0.38ÔrD’°hasDefaultExportªisCommonJSÃÂÃÚ&hfunction CVTintEffect(filterManager, elem) {
+  this.filterManager = filterManager;
+  this.canvasContext = elem.canvasContext;
+  this.elem = elem;
+  this._cachedImageData = null;
+  this._cachedRect = null;
+  this._cachedParamSig = '';
+}
+
+// Tint æ•ˆæœï¼ˆty:20ï¼‰ï¼šå°†å›¾å±‚æŒ‰äº®åº¦ä» Map Black To çº¿æ€§æ˜ å°„åˆ° Map White Toï¼Œ
+// å¹¶æŒ‰ Amount to Tint åœ¨åŸå›¾ä¸æ˜ å°„ç»“æœé—´æ··åˆã€‚
+// é»‘ç™½æ˜ å°„è‰²ç›¸åŒæ—¶ç­‰ä»·äºæ•´ä½“é‡ç»˜ä¸ºè¯¥é¢œè‰²ï¼ˆä¿æŒå½¢çŠ¶ä¸ alphaï¼‰ï¼Œä¸ AE Tint ä¸€è‡´ã€‚
+CVTintEffect.prototype.applyAfterContent = function () {
+  let blackProp = this.filterManager.effectElements[0];
+  let whiteProp = this.filterManager.effectElements[1];
+  let amountProp = this.filterManager.effectElements[2];
+  if (!blackProp || !whiteProp || !amountProp) {
+    return;
+  }
+  let colorBlack = blackProp.p.v;
+  let colorWhite = whiteProp.p.v;
+  let amount = amountProp.p.v / 100;
+  if (!colorBlack || !colorWhite || amount <= 0) {
+    return;
+  }
+
+  // é»‘ç™½æ˜ å°„è‰²ç›¸åŒä¸”ä¸ºå…¨é‡æ—¶ï¼Œç›´æ¥æ•´ä½“é‡ç»˜ä¸ºè¯¥é¢œè‰²ï¼ˆå¿«é€Ÿè·¯å¾„ï¼Œä¿æŒå½¢çŠ¶ä¸åŸ alphaï¼‰
+  if (colorsAlmostEqual(colorBlack, colorWhite) && amount >= 0.999) {
+    this.applyUniformTint(colorBlack, 1);
+    return;
+  }
+
+  // å…¶ä½™æƒ…å†µé€åƒç´ ç²¾ç¡®é‡æ˜ å°„ï¼šout_c = (W_c - B_c) * S_c + B_cï¼Œå†æŒ‰ amount ä¸åŸå›¾æ··åˆ
+  if (!this.applyPerPixelTint(colorBlack, colorWhite, amount)) {
+    // åƒç´ è¯»å›å¤±è´¥æ—¶é€€åŒ–ä¸ºæŒ‰ç™½è‰²æ˜ å°„è‰²æ•´ä½“é‡ç»˜ï¼Œä¿è¯ä¸å´©æºƒ
+    this.applyUniformTint(colorWhite, amount);
+  }
+};
+
+// æ•´ä½“é‡ç»˜ä¸ºæŒ‡å®šé¢œè‰²ï¼ˆsource-in ä»…åœ¨åŸæœ‰å†…å®¹åŒºåŸŸç€è‰²ï¼Œä¿æŒå½¢çŠ¶ä¸ alphaï¼‰
+CVTintEffect.prototype.applyUniformTint = function (color, amount) {
+  let r = Math.round(color[0] * 255);
+  let g = Math.round(color[1] * 255);
+  let b = Math.round(color[2] * 255);
+  let a = (color[3] !== undefined ? color[3] : 1) * amount;
+  if (a <= 0) {
+    return;
+  }
+  this.canvasContext.globalCompositeOperation = 'source-in';
+  this.canvasContext.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+  this.canvasContext.fillRect(-100000, -100000, 200000, 200000);
+  this.canvasContext.globalCompositeOperation = 'source-over';
+};
+
+// é€åƒç´ çº¿æ€§é‡æ˜ å°„ï¼Œalpha ä¿æŒä¸å˜
+CVTintEffect.prototype.applyPerPixelTint = function (colorBlack, colorWhite, amount) {
+  let rect = this._resolveProcessRect();
+  if (!rect) {
+    return false;
+  }
+  if (rect.w <= 0 || rect.h <= 0) {
+    return true;
+  }
+
+  let paramSig = this._paramSignature(colorBlack, colorWhite, amount);
+
+  // æ•ˆæœå‚æ•°ã€å›¾å±‚å†…å®¹ã€å˜æ¢å‡æœªå˜åŒ–æ—¶ï¼Œç›´æ¥å†™å›ä¸Šä¸€å¸§çš„ç€è‰²ç»“æœï¼Œ
+  // è·³è¿‡ getImageData è¯»å› + JS é€åƒç´ å¾ªç¯ï¼ˆå¯¹åº” SVG ç‰ˆ _mdf è„æ ‡è®°ä¼˜åŒ–ï¼‰ã€‚
+  if (this._canReuseCache(rect, paramSig)) {
+    try {
+      this.canvasContext.putImageData(this._cachedImageData, rect.x, rect.y);
+      return true;
+    } catch (e) {
+      this._cachedImageData = null;
+    }
+  }
+
+  return this._processPixels(rect, paramSig, colorBlack, colorWhite, amount);
+};
+
+// getImageData è¯»å› â†’ é€åƒç´ çº¿æ€§é‡æ˜ å°„ â†’ putImageData å†™å› â†’ ç¼“å­˜ç»“æœ
+CVTintEffect.prototype._processPixels = function (rect, paramSig, colorBlack, colorWhite, amount) {
+  let imageData;
+  try {
+    imageData = this.canvasContext.getImageData(rect.x, rect.y, rect.w, rect.h);
+  } catch (err) {
+    return false;
+  }
+  if (!imageData || !imageData.data) {
+    return false;
+  }
+  let data = imageData.data;
+  let bR = colorBlack[0];
+  let bG = colorBlack[1];
+  let bB = colorBlack[2];
+  let wR = colorWhite[0];
+  let wG = colorWhite[1];
+  let wB = colorWhite[2];
+  // S_c ä¸º 0-255ï¼ŒW/B ä¸º 0-1ï¼šout_c = (W_c - B_c) * s + B_c * 255
+  // final_c = (1-amount) * s + amount * out_c
+  let keep = 1 - amount;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] === 0) {
+      continue;
+    }
+    let sr = data[i];
+    let sg = data[i + 1];
+    let sb = data[i + 2];
+    let lum = (sr + sg + sb) / 3; // ä¸ SVG linearFilter çš„ 0.3333 æƒé‡ä¸€è‡´
+    let outR = (wR - bR) * lum + bR * 255;
+    let outG = (wG - bG) * lum + bG * 255;
+    let outB = (wB - bB) * lum + bB * 255;
+    data[i] = keep * sr + amount * outR;
+    data[i + 1] = keep * sg + amount * outG;
+    data[i + 2] = keep * sb + amount * outB;
+
+  }
+  try {
+    this.canvasContext.putImageData(imageData, rect.x, rect.y);
+  } catch (err) {
+    return false;
+  }
+
+  this._cachedImageData = imageData;
+  this._cachedRect = rect;
+  this._cachedParamSig = paramSig;
+  return true;
+};
+
+// è®¡ç®—è®¾å¤‡ç©ºé—´å¤„ç†åŒºåŸŸï¼šä¼˜å…ˆç”¨å›¾å±‚å†…å®¹ bboxï¼ˆé™åŸŸ getImageData/putImageDataï¼‰ï¼Œ
+// æ—  bbox æ—¶å›é€€åˆ°æ•´ç”»å¸ƒè§†å£ã€‚bbox ç» finalTransform.matï¼ˆå±€éƒ¨â†’åˆæˆï¼‰å’Œ
+// transformCanvasï¼ˆåˆæˆâ†’è®¾å¤‡ï¼‰ä¸¤çº§å˜æ¢åå– AABBï¼Œå† clamp åˆ°è§†å£ã€‚
+CVTintEffect.prototype._resolveProcessRect = function () {
+  let tc = this.elem.transformCanvas;
+  if (!tc) {
+    return null;
+  }
+  let vpX = Math.floor(tc.tx);
+  let vpY = Math.floor(tc.ty);
+  let vpW = Math.floor(tc.w * tc.sx);
+  let vpH = Math.floor(tc.h * tc.sy);
+
+  let bbox = null;
+  if (typeof this.elem.getContentClipRect === 'function') {
+    bbox = this.elem.getContentClipRect();
+  }
+  if (!bbox) {
+    return { x: vpX, y: vpY, w: vpW, h: vpH };
+  }
+
+  let pad = this._getStrokePadding();
+  let padded = {
+    x: bbox.x - pad, y: bbox.y - pad,
+    w: bbox.w + pad * 2, h: bbox.h + pad * 2,
+  };
+  return this._bboxToDeviceRect(padded, tc, vpX, vpY, vpW, vpH);
+};
+
+// å°†å›¾å±‚æœ¬åœ°ç©ºé—´ bbox å››è§’ç» finalTransform.mat + transformCanvas å˜æ¢åˆ°
+// è®¾å¤‡ç©ºé—´ï¼Œå– AABB å clamp åˆ°è§†å£èŒƒå›´
+CVTintEffect.prototype._bboxToDeviceRect = function (bbox, tc, vpX, vpY, vpW, vpH) {
+  let mat = this.elem.finalTransform && this.elem.finalTransform.mat;
+  let corners = [
+    [bbox.x, bbox.y], [bbox.x + bbox.w, bbox.y],
+    [bbox.x, bbox.y + bbox.h], [bbox.x + bbox.w, bbox.y + bbox.h],
+  ];
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let sx = tc.sx;
+  let sy = tc.sy;
+  let tx = tc.tx;
+  let ty = tc.ty;
+  let i;
+  for (i = 0; i < 4; i += 1) {
+    let cx = corners[i][0];
+    let cy = corners[i][1];
+    if (mat && typeof mat.applyToPointArray === 'function') {
+      let p = mat.applyToPointArray(cx, cy, 0);
+      cx = p[0];
+      cy = p[1];
+    }
+    let dx = cx * sx + tx;
+    let dy = cy * sy + ty;
+    if (dx < minX) {
+      minX = dx;
+    }
+    if (dy < minY) {
+      minY = dy;
+    }
+    if (dx > maxX) {
+      maxX = dx;
+    }
+    if (dy > maxY) {
+      maxY = dy;
+    }
+  }
+  return this._clampToDeviceRect(
+    Math.floor(minX), Math.floor(minY),
+    Math.ceil(maxX), Math.ceil(maxY), vpX, vpY, vpW, vpH);
+};
+
+// å°† AABB åƒç´ å¯¹é½å clamp åˆ°è§†å£èŒƒå›´ï¼Œè¶Šç•Œæ—¶å›é€€åˆ°æ•´è§†å£
+CVTintEffect.prototype._clampToDeviceRect = function (minX, minY, maxX, maxY, vpX, vpY, vpW, vpH) {
+  let rx = minX;
+  let ry = minY;
+  let rw = maxX - rx;
+  let rh = maxY - ry;
+  let clampX = Math.max(rx, vpX);
+  let clampY = Math.max(ry, vpY);
+  let clampEndX = Math.min(rx + rw, vpX + vpW);
+  let clampEndY = Math.min(ry + rh, vpY + vpH);
+  rx = clampX;
+  ry = clampY;
+  rw = clampEndX - clampX;
+  rh = clampEndY - clampY;
+  if (rw <= 0 || rh <= 0) {
+    return { x: vpX, y: vpY, w: vpW, h: vpH };
+  }
+  return { x: rx, y: ry, w: rw, h: rh };
+};
+
+// ä¼°ç®—æè¾¹å¤–æ‰©é‡ï¼ˆå›¾å±‚æœ¬åœ°ç©ºé—´ï¼‰ï¼šè·¯å¾„é¡¶ç‚¹ bbox ä¸å«æè¾¹ï¼Œ
+// æŒ‰æœ€å¤§æè¾¹å®½åº¦çš„ä¸€åŠ + æŠ—é”¯é½¿ä½™é‡å¤–æ‰©ï¼Œé¿å…æè¾¹è¾¹ç¼˜æœªè¢«ç€è‰²ã€‚
+CVTintEffect.prototype._getStrokePadding = function () {
+  let elem = this.elem;
+  if (!elem || !elem.stylesList) {
+    return 4;
+  }
+  let maxW = 0;
+  let styles = elem.stylesList;
+  let i;
+  let len = styles.length;
+  for (i = 0; i < len; i += 1) {
+    let s = styles[i];
+    if (!s || s.closed) {
+      continue;
+    }
+    let w = 0;
+    if (s.wi !== undefined) {
+      w = s.wi;
+    } else if (s.data && typeof s.data.w === 'number') {
+      w = s.data.w;
+    }
+    if (w > maxW) {
+      maxW = w;
+    }
+  }
+  return Math.max(maxW / 2 + 2, 4);
+};
+
+// æ•ˆæœå‚æ•°ç­¾åï¼šç”¨äºå¿«é€Ÿåˆ¤æ–­å‚æ•°æ˜¯å¦å˜åŒ–
+CVTintEffect.prototype._paramSignature = function (colorBlack, colorWhite, amount) {
+  return colorBlack[0] + ',' + colorBlack[1] + ',' + colorBlack[2] + ',' +
+    (colorBlack[3] !== undefined ? colorBlack[3] : 1) + '|' +
+    colorWhite[0] + ',' + colorWhite[1] + ',' + colorWhite[2] + ',' +
+    (colorWhite[3] !== undefined ? colorWhite[3] : 1) + '|' + amount;
+};
+
+// åˆ¤æ–­æ˜¯å¦å¯å¤ç”¨ä¸Šä¸€å¸§ç€è‰²ç»“æœï¼šè®¾å¤‡ç©ºé—´åŒºåŸŸä¸€è‡´ã€æ•ˆæœå‚æ•°ä¸€è‡´ï¼Œ
+// ä¸”æ•ˆæœå‚æ•°/å›¾å±‚å†…å®¹/çˆ¶çº§å˜æ¢åœ¨æœ¬å¸§å‡æ— å˜åŒ–ï¼ˆclearCanvas æ¨¡å¼ä¸‹å†…å®¹è™½é‡ç»˜ï¼Œ
+// ä½†åƒç´ å®Œå…¨ä¸€è‡´ï¼Œæ•…ç€è‰²ç»“æœç›¸åŒï¼Œå¯ç›´æ¥ putImageData å†™å›ï¼‰ã€‚
+CVTintEffect.prototype._canReuseCache = function (rect, paramSig) {
+  if (!this._cachedImageData || !this._cachedRect || !this._cachedParamSig) {
+    return false;
+  }
+  if (this._cachedImageData.width !== rect.w || this._cachedImageData.height !== rect.h) {
+    return false;
+  }
+  if (this._cachedRect.x !== rect.x || this._cachedRect.y !== rect.y ||
+    this._cachedRect.w !== rect.w || this._cachedRect.h !== rect.h) {
+    return false;
+  }
+  if (this._cachedParamSig !== paramSig) {
+    return false;
+  }
+  if (this.filterManager._mdf) {
+    return false;
+  }
+  let elem = this.elem;
+  if (!elem || elem._isFirstFrame || elem._mdf) {
+    return false;
+  }
+  if (elem.finalTransform && elem.finalTransform._matMdf) {
+    return false;
+  }
+  return true;
+};
+
+// RGB ä¸‰é€šé“å®¹å·®å†…è§†ä¸ºåŒè‰²ï¼ˆlottie é¢œè‰²ä¸ºæµ®ç‚¹ï¼‰
+function colorsAlmostEqual(c1, c2) {
+  if (!c1 || !c2) {
+    return false;
+  }
+  let eps = 1 / 255;
+  return Math.abs(c1[0] - c2[0]) < eps &&
+    Math.abs(c1[1] - c2[1]) < eps &&
+    Math.abs(c1[2] - c2[2]) < eps;
+}
+
+export default CVTintEffect;
+ÔrE•§version¨mappings¥names§sources®sourcesContentÜ/‘”    ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”  	 ‘”  
+ ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”    ‘”  ! ‘”  " ‘”  # ‘”  $ ‘”  % ‘”  & ‘”  ' ‘”  ( ‘”  ) ‘”  * ‘”  + ‘”  , ‘”  - ‘”  . ‘”  / ‘”  0 ‘”  1 ‘”  2 ‘”  3 ‘”  4 ‘”  5 ‘”  6 ‘”  7 ‘”  8 ‘”  9 ‘”  : ‘”  ; ‘”  < ‘”  = ‘”  > ‘”  ? ‘”  Ì@ ‘”  ÌA ‘”  ÌB ‘”  ÌC ‘”  ÌD ‘”  ÌE ‘”  ÌF ‘”  ÌG ‘”  ÌH ‘”  ÌI ‘”  ÌJ ‘”  ÌK ‘”  ÌL ‘”  ÌM ‘”  ÌN ‘”  ÌO ‘”  ÌP ‘”  ÌQ ‘”  ÌR ‘”  ÌS ‘”  ÌT ‘”  ÌU ‘”  ÌV ‘”  ÌW ‘”  ÌX ‘”  ÌY ‘”  ÌZ ‘”  Ì[ ‘”  Ì\ ‘”  Ì] ‘”  Ì^ ‘”  Ì_ ‘”  Ì` ‘”  Ìa ‘”  Ìb ‘”  Ìc ‘”  Ìd ‘”  Ìe ‘”  Ìf ‘”  Ìg ‘”  Ìh ‘”  Ìi ‘”  Ìj ‘”  Ìk ‘”  Ìl ‘”  Ìm ‘”  Ìn ‘”  Ìo ‘”  Ìp ‘”  Ìq ‘”  Ìr ‘”  Ìs ‘”  Ìt ‘”  Ìu ‘”  Ìv ‘”  Ìw ‘”  Ìx ‘”  Ìy ‘”  Ìz ‘”  Ì{ ‘”  Ì| ‘”  Ì} ‘”  Ì~ ‘”  Ì ‘”  Ì€ ‘”  Ì ‘”  Ì‚ ‘”  Ìƒ ‘”  Ì„ ‘”  Ì… ‘”  Ì† ‘”  Ì‡ ‘”  Ìˆ ‘”  Ì‰ ‘”  ÌŠ ‘”  Ì‹ ‘”  ÌŒ ‘”  Ì ‘”  Ì ‘”  Ì ‘”  Ì ‘”  Ì‘ ‘”  Ì’ ‘”  Ì“ ‘”  Ì” ‘”  Ì• ‘”  Ì– ‘”  Ì— ‘”  Ì˜ ‘”  Ì™ ‘”  Ìš ‘”  Ì› ‘”  Ìœ ‘”  Ì ‘”  Ì ‘”  ÌŸ ‘”  Ì  ‘”  Ì¡ ‘”  Ì¢ ‘”  Ì£ ‘”  Ì¤ ‘”  Ì¥ ‘”  Ì¦ ‘”  Ì§ ‘”  Ì¨ ‘”  Ì© ‘”  Ìª ‘”  Ì« ‘”  Ì¬ ‘”  Ì­ ‘”  Ì® ‘”  Ì¯ ‘”  Ì° ‘”  Ì± ‘”  Ì² ‘”  Ì³ ‘”  Ì´ ‘”  Ìµ ‘”  Ì¶ ‘”  Ì· ‘”  Ì¸ ‘”  Ì¹ ‘”  Ìº ‘”  Ì» ‘”  Ì¼ ‘”  Ì½ ‘”  Ì¾ ‘”  Ì¿ ‘”  ÌÀ ‘”  ÌÁ ‘”  ÌÂ ‘”  ÌÃ ‘”  ÌÄ ‘”  ÌÅ ‘”  ÌÆ ‘”  ÌÇ ‘”  ÌÈ ‘”  ÌÉ ‘”  ÌÊ ‘”  ÌË ‘”  ÌÌ ‘”  ÌÍ ‘”  ÌÎ ‘”  ÌÏ ‘”  ÌĞ ‘”  ÌÑ ‘”  ÌÒ ‘”  ÌÓ ‘”  ÌÔ ‘”  ÌÕ ‘”  ÌÖ ‘”  Ì× ‘”  ÌØ ‘”  ÌÙ ‘”  ÌÚ ‘”  ÌÛ ‘”  ÌÜ ‘”  Ìİ ‘”  ÌŞ ‘”  Ìß ‘”  Ìà ‘”  Ìá ‘”  Ìâ ‘”  Ìã ‘”  Ìä ‘”  Ìå ‘”  Ìæ ‘”  Ìç ‘”  Ìè ‘”  Ìé ‘”  Ìê ‘”  Ìë ‘”  Ìì ‘”  Ìí ‘”  Ìî ‘”  Ìï ‘”  Ìğ ‘”  Ìñ ‘”  Ìò ‘”  Ìó ‘”  Ìô ‘”  Ìõ ‘”  Ìö ‘”  Ì÷ ‘”  Ìø ‘”  Ìù ‘”  Ìú ‘”  Ìû ‘”  Ìü ‘”  Ìı ‘”  Ìş ‘”  Ìÿ ‘”  Í  ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í	 ‘”  Í
+ ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í  ‘”  Í! ‘”  Í" ‘”  Í# ‘”  Í$ ‘”  Í% ‘”  Í& ‘”  Í' ‘”  Í( ‘”  Í) ‘”  Í* ‘”  Í+ ‘”  Í, ‘”  Í- ‘Ù¯C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\elements\canvasElements\effects\CVTintEffect.js‘Ú&hfunction CVTintEffect(filterManager, elem) {
+  this.filterManager = filterManager;
+  this.canvasContext = elem.canvasContext;
+  this.elem = elem;
+  this._cachedImageData = null;
+  this._cachedRect = null;
+  this._cachedParamSig = '';
+}
+
+// Tint æ•ˆæœï¼ˆty:20ï¼‰ï¼šå°†å›¾å±‚æŒ‰äº®åº¦ä» Map Black To çº¿æ€§æ˜ å°„åˆ° Map White Toï¼Œ
+// å¹¶æŒ‰ Amount to Tint åœ¨åŸå›¾ä¸æ˜ å°„ç»“æœé—´æ··åˆã€‚
+// é»‘ç™½æ˜ å°„è‰²ç›¸åŒæ—¶ç­‰ä»·äºæ•´ä½“é‡ç»˜ä¸ºè¯¥é¢œè‰²ï¼ˆä¿æŒå½¢çŠ¶ä¸ alphaï¼‰ï¼Œä¸ AE Tint ä¸€è‡´ã€‚
+CVTintEffect.prototype.applyAfterContent = function () {
+  let blackProp = this.filterManager.effectElements[0];
+  let whiteProp = this.filterManager.effectElements[1];
+  let amountProp = this.filterManager.effectElements[2];
+  if (!blackProp || !whiteProp || !amountProp) {
+    return;
+  }
+  let colorBlack = blackProp.p.v;
+  let colorWhite = whiteProp.p.v;
+  let amount = amountProp.p.v / 100;
+  if (!colorBlack || !colorWhite || amount <= 0) {
+    return;
+  }
+
+  // é»‘ç™½æ˜ å°„è‰²ç›¸åŒä¸”ä¸ºå…¨é‡æ—¶ï¼Œç›´æ¥æ•´ä½“é‡ç»˜ä¸ºè¯¥é¢œè‰²ï¼ˆå¿«é€Ÿè·¯å¾„ï¼Œä¿æŒå½¢çŠ¶ä¸åŸ alphaï¼‰
+  if (colorsAlmostEqual(colorBlack, colorWhite) && amount >= 0.999) {
+    this.applyUniformTint(colorBlack, 1);
+    return;
+  }
+
+  // å…¶ä½™æƒ…å†µé€åƒç´ ç²¾ç¡®é‡æ˜ å°„ï¼šout_c = (W_c - B_c) * S_c + B_cï¼Œå†æŒ‰ amount ä¸åŸå›¾æ··åˆ
+  if (!this.applyPerPixelTint(colorBlack, colorWhite, amount)) {
+    // åƒç´ è¯»å›å¤±è´¥æ—¶é€€åŒ–ä¸ºæŒ‰ç™½è‰²æ˜ å°„è‰²æ•´ä½“é‡ç»˜ï¼Œä¿è¯ä¸å´©æºƒ
+    this.applyUniformTint(colorWhite, amount);
+  }
+};
+
+// æ•´ä½“é‡ç»˜ä¸ºæŒ‡å®šé¢œè‰²ï¼ˆsource-in ä»…åœ¨åŸæœ‰å†…å®¹åŒºåŸŸç€è‰²ï¼Œä¿æŒå½¢çŠ¶ä¸ alphaï¼‰
+CVTintEffect.prototype.applyUniformTint = function (color, amount) {
+  let r = Math.round(color[0] * 255);
+  let g = Math.round(color[1] * 255);
+  let b = Math.round(color[2] * 255);
+  let a = (color[3] !== undefined ? color[3] : 1) * amount;
+  if (a <= 0) {
+    return;
+  }
+  this.canvasContext.globalCompositeOperation = 'source-in';
+  this.canvasContext.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+  this.canvasContext.fillRect(-100000, -100000, 200000, 200000);
+  this.canvasContext.globalCompositeOperation = 'source-over';
+};
+
+// é€åƒç´ çº¿æ€§é‡æ˜ å°„ï¼Œalpha ä¿æŒä¸å˜
+CVTintEffect.prototype.applyPerPixelTint = function (colorBlack, colorWhite, amount) {
+  let rect = this._resolveProcessRect();
+  if (!rect) {
+    return false;
+  }
+  if (rect.w <= 0 || rect.h <= 0) {
+    return true;
+  }
+
+  let paramSig = this._paramSignature(colorBlack, colorWhite, amount);
+
+  // æ•ˆæœå‚æ•°ã€å›¾å±‚å†…å®¹ã€å˜æ¢å‡æœªå˜åŒ–æ—¶ï¼Œç›´æ¥å†™å›ä¸Šä¸€å¸§çš„ç€è‰²ç»“æœï¼Œ
+  // è·³è¿‡ getImageData è¯»å› + JS é€åƒç´ å¾ªç¯ï¼ˆå¯¹åº” SVG ç‰ˆ _mdf è„æ ‡è®°ä¼˜åŒ–ï¼‰ã€‚
+  if (this._canReuseCache(rect, paramSig)) {
+    try {
+      this.canvasContext.putImageData(this._cachedImageData, rect.x, rect.y);
+      return true;
+    } catch (e) {
+      this._cachedImageData = null;
+    }
+  }
+
+  return this._processPixels(rect, paramSig, colorBlack, colorWhite, amount);
+};
+
+// getImageData è¯»å› â†’ é€åƒç´ çº¿æ€§é‡æ˜ å°„ â†’ putImageData å†™å› â†’ ç¼“å­˜ç»“æœ
+CVTintEffect.prototype._processPixels = function (rect, paramSig, colorBlack, colorWhite, amount) {
+  let imageData;
+  try {
+    imageData = this.canvasContext.getImageData(rect.x, rect.y, rect.w, rect.h);
+  } catch (err) {
+    return false;
+  }
+  if (!imageData || !imageData.data) {
+    return false;
+  }
+  let data = imageData.data;
+  let bR = colorBlack[0];
+  let bG = colorBlack[1];
+  let bB = colorBlack[2];
+  let wR = colorWhite[0];
+  let wG = colorWhite[1];
+  let wB = colorWhite[2];
+  // S_c ä¸º 0-255ï¼ŒW/B ä¸º 0-1ï¼šout_c = (W_c - B_c) * s + B_c * 255
+  // final_c = (1-amount) * s + amount * out_c
+  let keep = 1 - amount;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] === 0) {
+      continue;
+    }
+    let sr = data[i];
+    let sg = data[i + 1];
+    let sb = data[i + 2];
+    let lum = (sr + sg + sb) / 3; // ä¸ SVG linearFilter çš„ 0.3333 æƒé‡ä¸€è‡´
+    let outR = (wR - bR) * lum + bR * 255;
+    let outG = (wG - bG) * lum + bG * 255;
+    let outB = (wB - bB) * lum + bB * 255;
+    data[i] = keep * sr + amount * outR;
+    data[i + 1] = keep * sg + amount * outG;
+    data[i + 2] = keep * sb + amount * outB;
+
+  }
+  try {
+    this.canvasContext.putImageData(imageData, rect.x, rect.y);
+  } catch (err) {
+    return false;
+  }
+
+  this._cachedImageData = imageData;
+  this._cachedRect = rect;
+  this._cachedParamSig = paramSig;
+  return true;
+};
+
+// è®¡ç®—è®¾å¤‡ç©ºé—´å¤„ç†åŒºåŸŸï¼šä¼˜å…ˆç”¨å›¾å±‚å†…å®¹ bboxï¼ˆé™åŸŸ getImageData/putImageDataï¼‰ï¼Œ
+// æ—  bbox æ—¶å›é€€åˆ°æ•´ç”»å¸ƒè§†å£ã€‚bbox ç» finalTransform.matï¼ˆå±€éƒ¨â†’åˆæˆï¼‰å’Œ
+// transformCanvasï¼ˆåˆæˆâ†’è®¾å¤‡ï¼‰ä¸¤çº§å˜æ¢åå– AABBï¼Œå† clamp åˆ°è§†å£ã€‚
+CVTintEffect.prototype._resolveProcessRect = function () {
+  let tc = this.elem.transformCanvas;
+  if (!tc) {
+    return null;
+  }
+  let vpX = Math.floor(tc.tx);
+  let vpY = Math.floor(tc.ty);
+  let vpW = Math.floor(tc.w * tc.sx);
+  let vpH = Math.floor(tc.h * tc.sy);
+
+  let bbox = null;
+  if (typeof this.elem.getContentClipRect === 'function') {
+    bbox = this.elem.getContentClipRect();
+  }
+  if (!bbox) {
+    return { x: vpX, y: vpY, w: vpW, h: vpH };
+  }
+
+  let pad = this._getStrokePadding();
+  let padded = {
+    x: bbox.x - pad, y: bbox.y - pad,
+    w: bbox.w + pad * 2, h: bbox.h + pad * 2,
+  };
+  return this._bboxToDeviceRect(padded, tc, vpX, vpY, vpW, vpH);
+};
+
+// å°†å›¾å±‚æœ¬åœ°ç©ºé—´ bbox å››è§’ç» finalTransform.mat + transformCanvas å˜æ¢åˆ°
+// è®¾å¤‡ç©ºé—´ï¼Œå– AABB å clamp åˆ°è§†å£èŒƒå›´
+CVTintEffect.prototype._bboxToDeviceRect = function (bbox, tc, vpX, vpY, vpW, vpH) {
+  let mat = this.elem.finalTransform && this.elem.finalTransform.mat;
+  let corners = [
+    [bbox.x, bbox.y], [bbox.x + bbox.w, bbox.y],
+    [bbox.x, bbox.y + bbox.h], [bbox.x + bbox.w, bbox.y + bbox.h],
+  ];
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let sx = tc.sx;
+  let sy = tc.sy;
+  let tx = tc.tx;
+  let ty = tc.ty;
+  let i;
+  for (i = 0; i < 4; i += 1) {
+    let cx = corners[i][0];
+    let cy = corners[i][1];
+    if (mat && typeof mat.applyToPointArray === 'function') {
+      let p = mat.applyToPointArray(cx, cy, 0);
+      cx = p[0];
+      cy = p[1];
+    }
+    let dx = cx * sx + tx;
+    let dy = cy * sy + ty;
+    if (dx < minX) {
+      minX = dx;
+    }
+    if (dy < minY) {
+      minY = dy;
+    }
+    if (dx > maxX) {
+      maxX = dx;
+    }
+    if (dy > maxY) {
+      maxY = dy;
+    }
+  }
+  return this._clampToDeviceRect(
+    Math.floor(minX), Math.floor(minY),
+    Math.ceil(maxX), Math.ceil(maxY), vpX, vpY, vpW, vpH);
+};
+
+// å°† AABB åƒç´ å¯¹é½å clamp åˆ°è§†å£èŒƒå›´ï¼Œè¶Šç•Œæ—¶å›é€€åˆ°æ•´è§†å£
+CVTintEffect.prototype._clampToDeviceRect = function (minX, minY, maxX, maxY, vpX, vpY, vpW, vpH) {
+  let rx = minX;
+  let ry = minY;
+  let rw = maxX - rx;
+  let rh = maxY - ry;
+  let clampX = Math.max(rx, vpX);
+  let clampY = Math.max(ry, vpY);
+  let clampEndX = Math.min(rx + rw, vpX + vpW);
+  let clampEndY = Math.min(ry + rh, vpY + vpH);
+  rx = clampX;
+  ry = clampY;
+  rw = clampEndX - clampX;
+  rh = clampEndY - clampY;
+  if (rw <= 0 || rh <= 0) {
+    return { x: vpX, y: vpY, w: vpW, h: vpH };
+  }
+  return { x: rx, y: ry, w: rw, h: rh };
+};
+
+// ä¼°ç®—æè¾¹å¤–æ‰©é‡ï¼ˆå›¾å±‚æœ¬åœ°ç©ºé—´ï¼‰ï¼šè·¯å¾„é¡¶ç‚¹ bbox ä¸å«æè¾¹ï¼Œ
+// æŒ‰æœ€å¤§æè¾¹å®½åº¦çš„ä¸€åŠ + æŠ—é”¯é½¿ä½™é‡å¤–æ‰©ï¼Œé¿å…æè¾¹è¾¹ç¼˜æœªè¢«ç€è‰²ã€‚
+CVTintEffect.prototype._getStrokePadding = function () {
+  let elem = this.elem;
+  if (!elem || !elem.stylesList) {
+    return 4;
+  }
+  let maxW = 0;
+  let styles = elem.stylesList;
+  let i;
+  let len = styles.length;
+  for (i = 0; i < len; i += 1) {
+    let s = styles[i];
+    if (!s || s.closed) {
+      continue;
+    }
+    let w = 0;
+    if (s.wi !== undefined) {
+      w = s.wi;
+    } else if (s.data && typeof s.data.w === 'number') {
+      w = s.data.w;
+    }
+    if (w > maxW) {
+      maxW = w;
+    }
+  }
+  return Math.max(maxW / 2 + 2, 4);
+};
+
+// æ•ˆæœå‚æ•°ç­¾åï¼šç”¨äºå¿«é€Ÿåˆ¤æ–­å‚æ•°æ˜¯å¦å˜åŒ–
+CVTintEffect.prototype._paramSignature = function (colorBlack, colorWhite, amount) {
+  return colorBlack[0] + ',' + colorBlack[1] + ',' + colorBlack[2] + ',' +
+    (colorBlack[3] !== undefined ? colorBlack[3] : 1) + '|' +
+    colorWhite[0] + ',' + colorWhite[1] + ',' + colorWhite[2] + ',' +
+    (colorWhite[3] !== undefined ? colorWhite[3] : 1) + '|' + amount;
+};
+
+// åˆ¤æ–­æ˜¯å¦å¯å¤ç”¨ä¸Šä¸€å¸§ç€è‰²ç»“æœï¼šè®¾å¤‡ç©ºé—´åŒºåŸŸä¸€è‡´ã€æ•ˆæœå‚æ•°ä¸€è‡´ï¼Œ
+// ä¸”æ•ˆæœå‚æ•°/å›¾å±‚å†…å®¹/çˆ¶çº§å˜æ¢åœ¨æœ¬å¸§å‡æ— å˜åŒ–ï¼ˆclearCanvas æ¨¡å¼ä¸‹å†…å®¹è™½é‡ç»˜ï¼Œ
+// ä½†åƒç´ å®Œå…¨ä¸€è‡´ï¼Œæ•…ç€è‰²ç»“æœç›¸åŒï¼Œå¯ç›´æ¥ putImageData å†™å›ï¼‰ã€‚
+CVTintEffect.prototype._canReuseCache = function (rect, paramSig) {
+  if (!this._cachedImageData || !this._cachedRect || !this._cachedParamSig) {
+    return false;
+  }
+  if (this._cachedImageData.width !== rect.w || this._cachedImageData.height !== rect.h) {
+    return false;
+  }
+  if (this._cachedRect.x !== rect.x || this._cachedRect.y !== rect.y ||
+    this._cachedRect.w !== rect.w || this._cachedRect.h !== rect.h) {
+    return false;
+  }
+  if (this._cachedParamSig !== paramSig) {
+    return false;
+  }
+  if (this.filterManager._mdf) {
+    return false;
+  }
+  let elem = this.elem;
+  if (!elem || elem._isFirstFrame || elem._mdf) {
+    return false;
+  }
+  if (elem.finalTransform && elem.finalTransform._matMdf) {
+    return false;
+  }
+  return true;
+};
+
+// RGB ä¸‰é€šé“å®¹å·®å†…è§†ä¸ºåŒè‰²ï¼ˆlottie é¢œè‰²ä¸ºæµ®ç‚¹ï¼‰
+function colorsAlmostEqual(c1, c2) {
+  if (!c1 || !c2) {
+    return false;
+  }
+  let eps = 1 / 255;
+  return Math.abs(c1[0] - c2[0]) < eps &&
+    Math.abs(c1[1] - c2[1]) < eps &&
+    Math.abs(c1[2] - c2[2]) < eps;
+}
+
+export default CVTintEffect;
+A‘ÔrF’§missing¦pluginÃ¦genAbcÂÔ  ÔrG”²dynamicImportCache¹exportAllDeclarationCache»exportNamedDeclarationCache«importCache

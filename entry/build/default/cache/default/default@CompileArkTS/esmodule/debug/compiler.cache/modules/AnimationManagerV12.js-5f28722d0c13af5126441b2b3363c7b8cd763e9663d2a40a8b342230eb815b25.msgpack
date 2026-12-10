@@ -1,0 +1,2143 @@
+Ôr@Ÿªassertions¤code´customTransformCache¬dependencies¢id¤meta±moduleSideEffects¬originalCode±originalSourcemap«resolvedIds®sourcemapChainµsyntheticNamedExportsµtransformDependencies®transformFiles¨cacheAstÔrAÚY€import createTag from '../utils/helpers/html_elements';
+import AnimationItem from './AnimationItem';
+import displaySync from '@ohos.graphics.displaySync'
+import animator from '@ohos.animator';
+import fs from '@ohos.file.fs';
+import bez from '../utils/bez';
+import { LogUtil } from '../utils/LogUtil'
+import { isExistNetworkAssets, resolveImageDir } from '../utils/DataUtil';
+import { unlinkSync, unlink, rmdirSync, listFileSyncs } from '../utils/FileUtil'
+
+const animationManagerV12 = (function () {
+  var moduleOb = {};
+  var registeredAnimations = [];
+  var playingAnimationsNum = 0;
+  var _looperStopped = true;
+  var _packageName = '';
+  var _playingFrameRate = 0;
+  var _userPlayingFrameRate = 0;
+  var _looper = null;
+
+  // web only
+  function registerAnimation(element, animationData) {
+    if (!element) {
+      return null;
+    }
+
+    let len = registeredAnimations.length
+    for (let i = 0; i < len; i++) {
+      if (registeredAnimations[i].elem !== null && registeredAnimations[i].elem === element) {
+        return registeredAnimations[i].animation;
+      }
+    }
+
+    var animItem = new AnimationItem();
+    setupAnimation(animItem, element);
+    animItem.setData(element, animationData);
+    return animItem;
+  }
+
+  // web only
+  function getRegisteredAnimations() {
+    var animations = [];
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      animations.push(registeredAnimations[i].animation);
+    }
+    return animations;
+  }
+
+  function pickMaxFrameRate() {
+    let maxFrameRate = 0;
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i++) {
+      let animItem = registeredAnimations[i].animation;
+      if(!animItem._idle) {
+        let fr = animItem.getFrameRate();
+        console.info(`<${animItem.packageName}>--lottie_ohos check fr from ${animItem.name} with ${fr} fps. running fr is ${_playingFrameRate}`);
+        if (fr > maxFrameRate) {
+          maxFrameRate = fr;
+        }
+      }
+    }
+
+    if (_userPlayingFrameRate > 0 && _userPlayingFrameRate < maxFrameRate ) {
+      return _userPlayingFrameRate; // user already set lower frame rate. so ignore content fr for better performance
+    }
+
+    return maxFrameRate;
+  }
+
+  function addPlayingCount() {
+    playingAnimationsNum += 1;
+    if (playingAnimationsNum > 0) {
+      activate();
+    }
+  }
+
+  function subtractPlayingCount() {
+    playingAnimationsNum -= 1;
+    if (playingAnimationsNum <= 0) {
+      deactivate()
+    }
+  }
+
+  function onAnimationItemLoaded(animItem) {
+    console.info(`<${animItem.packageName}>--lottie_ohos animation created: ${animItem.name} with ${animItem.frameRate} fps`)
+
+    _packageName = animItem.packageName;
+  }
+
+  function onAnimationItemDestroy(ev) {
+    let animItem = ev.target;
+    let len = registeredAnimations.length
+    for (let i = len-1; i >= 0; i--) {
+      if (registeredAnimations[i].animation === animItem) {
+        registeredAnimations[i].animation = null;
+        registeredAnimations.splice(i, 1);
+        console.info(`<${animItem.packageName}>--lottie_ohos animation destroyed: ${animItem.name} with ${animItem.frameRate} fps`)
+      }
+    }
+    
+    if(registeredAnimations.length <= 0) {
+      deactivate();
+    }
+  }
+
+  function onAnimationItemActive(animItem) {
+    console.info(`<${animItem.packageName}>--lottie_ohos animation activated: ${animItem.name} with ${animItem.getFrameRate()} fps`)
+
+    if(animItem.getFrameRate() > _playingFrameRate) {
+      //æœ‰æ›´é«˜å¸§ç‡çš„åŠ¨ç”»æ´»åŠ¨ï¼Œéœ€è¦åˆ·æ–°å¸§ç‡
+      let fr = pickMaxFrameRate();
+      requestAnimatorFrameRateIfNeeded(fr);
+    }
+
+    addPlayingCount()
+  }
+
+  function onAnimationItemIdle(animItem) {
+    console.info(`<${animItem.packageName}>--lottie_ohos animation deactivated: '${animItem.name}' with ${animItem.getFrameRate()} fps`)
+
+    subtractPlayingCount()
+
+    if(animItem.getFrameRate() >= _playingFrameRate) {
+      //æœ€é«˜å¸§ç‡çš„åŠ¨ç”»æš‚åœï¼Œéœ€è¦åˆ·æ–°ä¸ºç¬¬äºŒé«˜çš„å¸§ç‡å€¼
+      let fr = pickMaxFrameRate();
+      requestAnimatorFrameRateIfNeeded(fr);
+    }
+  }
+
+  function setupAnimation(animItem, element) {
+    animItem.addEventListener('destroy', onAnimationItemDestroy);
+    animItem.addEventListener('_active', onAnimationItemActive);
+    animItem.addEventListener('_idle', onAnimationItemIdle);
+    animItem.addEventListener('DOMLoaded', onAnimationItemLoaded);
+    registeredAnimations.push({ elem: element, animation: animItem });
+  }
+
+  function loadAnimation(params) {
+    console.info(`<${params.packageName ? params.packageName : ""}>--lottie_ohos loadAnimation. ${params.name ? params.name : ""}`
+      + `${params.uri ? " from " + params.uri : (params.path ? " from " + params.path : "")}`);
+    var animItem = new AnimationItem();
+    setupAnimation(animItem, null);
+    animItem.setParams(params);
+    return animItem;
+  }
+
+  function setSpeed(val, animationName) {
+    console.info(`<${_packageName}>--lottie_ohos setSpeed.${val}, ${animationName ? animationName : ""}`);
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.setSpeed(val, animationName);
+      }
+    }
+  }
+
+  function setDirection(val, animationName) {
+    console.info(`<${_packageName}>--lottie_ohos setDirection.${val}, ${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.setDirection(val, animationName);
+      }
+    }
+  }
+
+  function play(animationName) {
+    console.info(`<${_packageName}>--lottie_ohos play.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.play(animationName);
+      }
+    }
+  }
+
+  function resume(timeStamp, displaySynced) {
+    let len = registeredAnimations.length;
+    // console.debug(`<${_packageName}>--lottie_ohos resume: ${timeStamp.toFixed(0)} for total ${len} animation(s)`);
+
+    for (let i = 0; i < len; i += 1) {
+      registeredAnimations[i].animation.resume(timeStamp, displaySynced);
+    }
+  }
+
+  function pause(animationName) {
+    console.info(`<${_packageName}>--lottie_ohos pause.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.pause(animationName);
+      }
+    }
+  }
+
+  function goToAndStop(value, isFrame, animationName) {
+    // console.debug(`<${_packageName}>--lottie_ohos goToAndStop.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.goToAndStop(value, isFrame, animationName);
+      }
+    }
+  }
+
+  function goToAndPlay(value, isFrame, animationName) {
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.goToAndPlay(value, isFrame, animationName);
+      }
+    }
+  }
+
+  function stop(animationName) {
+    console.info(`<${_packageName}>--lottie_ohos stop.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.stop(animationName);
+      }
+    }
+  }
+
+  function togglePause(animationName) {
+    console.info(`<${_packageName}>--lottie_ohos togglePause.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.togglePause(animationName);
+      }
+    }
+  }
+
+  /**
+   * è®¾ç½®packageName
+   * @param name åº”ç”¨çš„åŒ…å
+   */
+  function setPackageName(name) {
+    console.info(`<${_packageName}>--lottie_ohos setPackageName.${name}`);
+    _packageName = name;
+  }
+
+  /**
+   * è®¾ç½®æ‰€æœ‰åŠ¨ç”»çš„æœ€å¤§æ’­æ”¾å¸§ç‡
+   * @param frameRate å¸§ç‡
+   */
+  function setFrameRate(frameRate) {
+    console.info(`<${_packageName}>--lottie_ohos setFrameRate: ${frameRate}`);
+    _userPlayingFrameRate = frameRate;
+
+    let maxFr = pickMaxFrameRate();
+    requestAnimatorFrameRateIfNeeded(maxFr);
+  }
+
+  function requestAnimatorFrameRateIfNeeded(frameRate) {
+    let looper = getSingletonLooper();
+    if(frameRate === 0) {
+      console.info(`<${_packageName}>--lottie_ohos cancel fr request.`)
+      deactivate();
+      return
+    }
+
+    if (frameRate !== _playingFrameRate) {
+      if (frameRate > 0 && frameRate <= 120) {
+        _playingFrameRate = frameRate;
+        let expectedFrameRate = {
+          min: 0,
+          max: 120,
+          expected: _playingFrameRate
+        }
+        console.info(`<${_packageName}>--lottie_ohos request fr: ${_playingFrameRate}`)
+        looper.setExpectedFrameRateRange(expectedFrameRate);
+      }
+    }
+  }
+
+  function destroy(animationName) {
+    console.info(`<${_packageName}>--lottie_ohos destroy.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length
+    for (let i = (len - 1); i >= 0; i -= 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        //æ‰¾åˆ°å³å°†è¦è¢«destroyçš„åŠ¨ç”»ï¼Œé”€æ¯ä¹‹ã€‚ä¼šè§¦å‘å›è°ƒï¼Œåœ¨å›è°ƒä¸­è¿›è¡ŒçŠ¶æ€æ¸…ç†
+        let anim = registeredAnimations[i].animation;
+        anim.destroy(animationName);
+        // æŒ‰åŠ¨ç”»é‡Šæ”¾ bez storedData ç¼“å­˜é¡¹ï¼ˆå¼•ç”¨è®¡æ•°å½’é›¶çš„åˆ é™¤ï¼‰ï¼Œé¿å…åªåœ¨å…¨éƒ¨é”€æ¯æ—¶æ‰æ¸…ç†
+        if (anim) {
+          bez.releaseAnimation(anim);
+        }
+      }
+    }
+    if (registeredAnimations.length === 0) {
+      bez.clearCache();
+    }
+  }
+
+  // html only
+  function searchAnimations(animationData, standalone, renderer) {
+    if(!document) {
+      return;
+    }
+    let animElements = [].concat([].slice.call(document.getElementsByClassName('lottie')),
+      [].slice.call(document.getElementsByClassName('bodymovin')));
+    let lenAnims = animElements.length;
+    for (let i = 0; i < lenAnims; i += 1) {
+      if (renderer && !!animElements[i]) {
+        animElements[i].setAttribute('data-bm-type', renderer);
+      }
+      registerAnimation(animElements[i], animationData);
+    }
+    if (standalone && lenAnims === 0) {
+      if (!renderer) {
+        renderer = 'svg';
+      }
+      var body = document.getElementsByTagName('body')[0];
+      body.innerText = '';
+      var div = createTag('div');
+      div.style.width = '100%';
+      div.style.height = '100%';
+      div.setAttribute('data-bm-type', renderer);
+      body.appendChild(div);
+      registerAnimation(div, animationData);
+    }
+  }
+
+  function setContentMode(contentMode) {
+    // console.debug(`<${_packageName}>--lottie_ohos setContentMode.${contentMode}`);
+
+    let len = registeredAnimations.length
+    for (let i = 0; i < len; i += 1) {
+      if (!!registeredAnimations[i].animation) {
+        registeredAnimations[i].animation.setContentMode(contentMode);
+      }
+    }
+  }
+
+  function resize(width, height) {
+    // console.debug(`<${_packageName}>--lottie_ohos resize: ${width} x ${height}`);
+
+    let len = registeredAnimations.length
+    for (let  i = 0; i < len; i += 1) {
+      if (!!registeredAnimations[i].animation) {
+        registeredAnimations[i].animation.resize(width, height);
+      }
+    }
+  }
+
+  function getSingletonLooper() {
+    if (!!_looper) {
+      return _looper;
+    }
+
+    _looper = (function(callback) {
+      var looper = {};
+      var _displaySync = null;
+      var _animator = null;
+      var _DURATION_ = 20000;
+      var _monotonicTimeStampInMs = 0;
+      var _lastAnimatorProgress = 0;
+
+      function onframe(frameInfo) {
+        _monotonicTimeStampInMs = ~~(frameInfo.timestamp / 1000_000); // ns to ms then truncation to integer
+        callback(_monotonicTimeStampInMs, true);
+      }
+
+      try {
+        _displaySync = displaySync.create();
+        _displaySync.on("frame", onframe);
+
+        console.info(`<${_packageName}>--lottie_ohos displaySync created.`);
+
+        looper.first = function() {
+          console.info(`<${_packageName}>--lottie_ohos displaySync first`);
+        }
+
+        looper.start = function() {
+          _displaySync.start();
+        }
+
+        looper.stop = function() {
+          _displaySync.stop();
+        }
+
+        looper.setExpectedFrameRateRange = function(rateRange) {
+          _displaySync.setExpectedFrameRateRange(rateRange);
+        }
+
+        return looper;
+      } catch (e) {
+        console.info(`<${_packageName}>--lottie_ohos no displaySync. API level may be too low: ${e.message}`);
+        // fallback to animator
+      }
+
+      let options = {
+        duration: _DURATION_,
+        easing: "linear",
+        delay: 0,
+        fill: "forwards",
+        direction: "normal",
+        iterations: -1,
+        begin: 0,
+        end: 1
+      };
+      _animator = animator.create(options);
+      _animator.oncancel = () => {
+        _lastAnimatorProgress = 0;
+      }
+      _animator.onfinish = () => {
+        _lastAnimatorProgress = 0;
+      }
+      _animator.onframe = (progress) => {
+        //åœ¨æ¯ä¸€æ¬¡å¸§åŠ¨ç”»å›è°ƒæ—¶ï¼Œå¿½ç•¥ç³»ç»Ÿæ—¶é—´ï¼Œä»…ä»¥åŠ¨ç”»æ­¥è¿›æ¥è®¡ç®—ä¸‹ä¸€æ¬¡æ—¶é—´æˆ³ï¼Œé¿å…æ—¶é—´è°ƒæ•´å¼•èµ·çš„è·³å˜
+        _monotonicTimeStampInMs += _DURATION_ * ((progress - _lastAnimatorProgress + 1) % 1);
+        _lastAnimatorProgress = progress;
+        callback(_monotonicTimeStampInMs, false);
+      }
+
+      looper.first = function() {
+        _lastAnimatorProgress = 0;
+        _monotonicTimeStampInMs = Date.now();
+        console.info(`<${_packageName}>--lottie_ohos animator first: ${_monotonicTimeStampInMs.toFixed(0)}`);
+      }
+
+      looper.start = function() {
+        _animator.play();
+      }
+
+      looper.stop = function() {
+        //do not call '_animator.finish' function which will further call onframe causing stack overflow.
+        _animator.cancel();
+      }
+
+      looper.setExpectedFrameRateRange = function(rateRange) {
+        if(_animator.setExpectedFrameRateRange) {
+          _animator.setExpectedFrameRateRange(rateRange);
+        } else {
+          console.info(`<${_packageName}>--lottie_ohos animator no displaySync. API level may be too low.`);
+        }
+      }
+
+      console.info(`<${_packageName}>--lottie_ohos animator created.`);
+
+      return looper;
+    }(resume));
+
+    return _looper;
+  }
+
+  function activate() {
+    if (playingAnimationsNum > 0 && _looperStopped) {
+
+      console.info(`<${_packageName}>--lottie_ohos activate.`);
+      getSingletonLooper().first();
+      getSingletonLooper().start();
+
+      _looperStopped = false
+    }
+  }
+
+  function deactivate() {
+    if(!_looperStopped) {
+      _looperStopped = true;
+      console.info(`<${_packageName}>--lottie_ohos deactivate.`);
+      _playingFrameRate = 0;
+      getSingletonLooper().stop()
+    }
+  }
+
+  function freeze() {
+    // console.debug(`<${_packageName}>--lottie_ohos freeze.`);
+
+    deactivate();
+
+    let len = registeredAnimations.length;
+    for (let  i = 0; i < len; i += 1) {
+      if (!!registeredAnimations[i].animation) {
+        registeredAnimations[i].animation.stop();
+      }
+    }
+  }
+
+  function unfreeze() {
+    // console.debug(`<${_packageName}>--lottie_ohos unfreeze.`);
+    let len = registeredAnimations.length;
+    for (let  i = 0; i < len; i += 1) {
+      if (!!registeredAnimations[i].animation) {
+        registeredAnimations[i].animation.start();
+      }
+    }
+    
+    activate();
+  }
+
+  function setVolume(val, animationName) {
+    // console.debug(`<${_packageName}>--lottie_ohos setVolume.${val}, ${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.setVolume(val, animationName);
+      }
+    }
+  }
+
+  function mute(animationName) {
+    // console.debug(`<${_packageName}>--lottie_ohos mute.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.mute(animationName);
+      }
+    }
+  }
+
+  function unmute(animationName) {
+    // console.debug(`<${_packageName}>--lottie_ohos unmute.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.unmute(animationName);
+      }
+    }
+  }
+
+
+  /**
+   * æ¸…é™¤å•ä¸ªæ–‡ä»¶ç¼“å­˜ï¼ˆæ”¯æŒåŒæ­¥/å¼‚æ­¥æ¨¡å¼ï¼‰
+   * @param {string} path - æ–‡ä»¶è·¯å¾„ï¼ˆæ”¯æŒHTTP URLæ ¼å¼ï¼‰
+   * @param {Object} container - åŒ…å«JSONæ•°æ®çš„å®¹å™¨å¯¹è±¡
+   * @param {boolean} isSync - æ˜¯å¦ä½¿ç”¨åŒæ­¥æ¨¡å¼æ“ä½œ
+   */
+  function clearSingleFileCache(path, container, isSync) {
+    // å®‰å…¨æ ¡éªŒï¼šç¡®ä¿ä¸Šä¸‹æ–‡å­˜åœ¨
+    let context = getContext();
+    if(!context) return;
+
+    // å¤„ç†HTTPèµ„æºè·¯å¾„
+    if (path) {
+      // æŒ‰åŠ¨ç”»ç»´åº¦æ´¾ç”Ÿç‹¬ç«‹ç›®å½•ï¼ˆä¸ createFilesDir è§„åˆ™ä¸€è‡´ï¼Œjson ä¸å›¾ç‰‡å‡å­˜æ”¾äºæ­¤ï¼‰
+      let targetDirectory = resolveImageDir(path);
+
+      // æ‰§è¡Œç›®å½•æ¸…ç†
+      rmdir(targetDirectory,isSync);
+    }
+  }
+
+  /**
+   * å¼‚æ­¥æ¸…é™¤æ–‡ä»¶ç¼“å­˜
+   * @param {string} url - è¦æ¸…é™¤ç¼“å­˜çš„æ–‡ä»¶URLæˆ–æœ¬åœ°è·¯å¾„
+   * @param {Object|string} container - ç¼“å­˜å®¹å™¨å¯¹è±¡æˆ–ç›®å½•è·¯å¾„
+   */
+  function clearFileCache(url, container) {
+    clearFile(url, container, false);
+  }
+
+  /**
+   * åŒæ­¥æ¸…é™¤æ–‡ä»¶ç¼“å­˜
+   * @param {string} url - è¦æ¸…é™¤ç¼“å­˜çš„æ–‡ä»¶URLæˆ–æœ¬åœ°è·¯å¾„
+   * @param {Object|string} container - ç¼“å­˜å®¹å™¨å¯¹è±¡æˆ–ç›®å½•è·¯å¾„
+   */
+  function clearFileCacheSync(url, container) {
+    clearFile(url, container, true);
+  }
+
+  /**
+   * æ¸…ç†æ–‡ä»¶ç¼“å­˜ï¼ˆæ”¯æŒå•æ–‡ä»¶æˆ–å…¨å±€æ¸…ç†ï¼‰
+   * @param {string} [url] - å¯é€‰çš„æ–‡ä»¶URLè·¯å¾„ï¼Œå­˜åœ¨æ—¶æ¸…ç†æŒ‡å®šæ–‡ä»¶ç¼“å­˜
+   * @param {Object} container - åŒ…å«JSONæ•°æ®çš„å®¹å™¨å¯¹è±¡ï¼Œç”¨äºè§£æå…³è”èµ„æº
+   * @param {boolean} isSync - æ˜¯å¦ä½¿ç”¨åŒæ­¥æ¨¡å¼æ‰§è¡Œæ¸…ç†æ“ä½œ
+   */
+  function clearFile(url, container, isSync) {
+    // å®‰å…¨æ ¡éªŒï¼šç¡®ä¿ä¸Šä¸‹æ–‡å­˜åœ¨
+    let context = getContext();
+    if (!context) {
+      return;
+    }
+
+    if (url) {
+      // å•æ–‡ä»¶æ¸…ç†æ¨¡å¼ï¼šç²¾ç¡®æ¸…ç†æŒ‡å®šURLå¯¹åº”çš„ç¼“å­˜
+      clearSingleFileCache(url, container, isSync);
+      return;
+    }
+    let fileDir = `${context.filesDir}/lottie`; // åº”ç”¨ç§æœ‰æ–‡ä»¶ç›®å½•
+    let cacheDir = `${context.cacheDir}/lottie`; // ç³»ç»Ÿç¼“å­˜ç›®å½•
+
+    // æ‰§è¡Œæ¸…ç†æ“ä½œï¼ˆåŒæ­¥/å¼‚æ­¥æ¨¡å¼ï¼‰
+    rmdir(fileDir, isSync);
+    rmdir(cacheDir, isSync);
+  }
+
+  /**
+   * åˆ é™¤æŒ‡å®šèµ„æºæ–‡ä»¶
+   * @param {string} path - åŸºç¡€ç›®å½•è·¯å¾„
+   * @param {Object} assets - èµ„æºå¯¹è±¡ï¼ŒåŒ…å«idå’Œp(è·¯å¾„)å±æ€§
+   * @param {Array} filenames - æ–‡ä»¶åæ•°ç»„
+   * @param {boolean} isSync - æ˜¯å¦åŒæ­¥åˆ é™¤æ ‡å¿—
+   */
+  function rmAssetsDir(path, assets, filenames, isSync) {
+    // åˆ¤æ–­æ˜¯å¦ä¸ºHTTPèµ„æºï¼ˆé€šè¿‡æ£€æŸ¥è·¯å¾„æ˜¯å¦ä»¥httpå¼€å¤´ï¼‰
+    let isHttp = assets?.p?.startsWith('http');
+
+    if (isHttp) {
+      // æ„é€ ç›®æ ‡æ–‡ä»¶åï¼ˆassets.id + '.png'ï¼‰
+      const targetFilename = `${assets.id}.png`;
+      const fileIndex = filenames.indexOf(targetFilename);
+
+      // æ‰¾åˆ°åŒ¹é…æ–‡ä»¶æ—¶æ‰§è¡Œåˆ é™¤
+      if (fileIndex !== -1) {
+        if (isSync) {
+          unlinkSync(path + filenames[fileIndex]);
+        } else {
+          unlink(path + filenames[fileIndex]);
+        }
+      }
+    }
+  }
+
+  /**
+   * æ ¹æ®è·¯å¾„åˆ é™¤æ–‡ä»¶æˆ–ç›®å½•
+   * @param {string} path - åŸºç¡€ç›®å½•è·¯å¾„
+   * @param {string} filename - æ–‡ä»¶/ç›®å½•å
+   * @param {boolean} isSync - æ˜¯å¦åŒæ­¥æ“ä½œæ ‡å¿—
+   */
+  function rmDirByPath(path, filename, isSync) {
+    let dirPath = path + '/' + filename;
+    // åˆ¤æ–­æ˜¯å¦æ–‡ä»¶å¤¹
+    try {
+      let isDirectory = fs.statSync(dirPath).isDirectory();
+      if (isDirectory) {
+        rmdirSync(dirPath);
+      } else {
+        if (isSync) {
+          unlinkSync(dirPath);
+        } else {
+          unlink(dirPath);
+        }
+      }
+    } catch (err) {
+      LogUtil.error('Method rmDirByPath execute error: ' + JSON.stringify(err));
+    }
+  }
+
+  /**
+   *  åˆ é™¤ç›®å½•
+   * @param path - ç›®æ ‡æ ¹ç›®å½•è·¯å¾„
+   * @param isSync - æ˜¯å¦åŒæ­¥æ“ä½œæ ‡å¿—
+   * @param jsonObj - èµ„æºæè¿°å¯¹è±¡ï¼ˆå¯é€‰ï¼‰
+   */
+  function rmdir(path, isSync, jsonObj) {
+    let filenames = listFileSyncs(path)
+    if (jsonObj) {
+      for (let i = 0; i < jsonObj.assets.length; i++) {
+        rmAssetsDir(path, jsonObj.assets[i], filenames, isSync);
+      }
+    } else {
+      for (let i = 0; i < filenames.length; i++) {
+        rmDirByPath(path, filenames[i], isSync);
+      }
+    }
+  }
+
+  function bindContext2dToCoordinator(context2d) {
+  }
+
+  function unbindContext2dFromCoordinator(context2d) {
+  }
+
+  function setAttachedCanvasHasVisibleArea(context2d, hasArea) {
+  }
+
+  moduleOb.registerAnimation = registerAnimation;
+  moduleOb.loadAnimation = loadAnimation;
+  moduleOb.setSpeed = setSpeed;
+  moduleOb.setDirection = setDirection;
+  moduleOb.play = play;
+  moduleOb.pause = pause;
+  moduleOb.stop = stop;
+  moduleOb.togglePause = togglePause;
+  moduleOb.searchAnimations = searchAnimations;
+  moduleOb.resize = resize;
+  moduleOb.clearFileCache = clearFileCache;
+  moduleOb.clearFileCacheSync = clearFileCacheSync;
+  // moduleOb.start = start;
+  moduleOb.goToAndStop = goToAndStop;
+  moduleOb.goToAndPlay = goToAndPlay;
+  moduleOb.destroy = destroy;
+  moduleOb.freeze = freeze;
+  moduleOb.unfreeze = unfreeze;
+  moduleOb.setVolume = setVolume;
+  moduleOb.mute = mute;
+  moduleOb.unmute = unmute;
+  moduleOb.getRegisteredAnimations = getRegisteredAnimations;
+  moduleOb.setPackageName = setPackageName;
+  moduleOb.setContentMode = setContentMode;
+  moduleOb.setFrameRate = setFrameRate;
+  moduleOb.bindContext2dToCoordinator = bindContext2dToCoordinator;
+  moduleOb.unbindContext2dFromCoordinator = unbindContext2dFromCoordinator;
+  moduleOb.setAttachedCanvasHasVisibleArea = setAttachedCanvasHasVisibleArea;
+  return moduleOb;
+}());
+
+export default animationManagerV12;
+Â™ÙC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\helpers\html_elements.jsÙšC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\animation\AnimationItem.jsÙ‹ hvigor_ignore_C:_workspace_env_devecostudio_5.0_devEcoStudio_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.graphics.displaySync.d.tsÙ hvigor_ignore_C:_workspace_env_devecostudio_5.0_devEcoStudio_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.animator.d.tsÙ~ hvigor_ignore_C:_workspace_env_devecostudio_5.0_devEcoStudio_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.file.fs.d.tsÙŒC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\bez.jsÙC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\LogUtil.jsÙ‘C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\DataUtil.jsÙ‘C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\FileUtil.jsÙ C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\animation\AnimationManagerV12.jsÔrB˜±isLocalDependency¯isNodeEntryFile§pkgPath§pkgNameªpkgVersion±belongProjectPath±dependencyPkgInfo¨commonjsÂÂÙsC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie¬@ohos/lottie¦2.0.38Ù6C:\workspace\project\HarmonyOS_Project\lottie_pet_verbÔrC’§pkgNameªpkgVersion¬@ohos/lottie¦2.0.38ÔrD’°hasDefaultExportªisCommonJSÃÂÃÚY€import createTag from '../utils/helpers/html_elements';
+import AnimationItem from './AnimationItem';
+import displaySync from '@ohos.graphics.displaySync'
+import animator from '@ohos.animator';
+import fs from '@ohos.file.fs';
+import bez from '../utils/bez';
+import { LogUtil } from '../utils/LogUtil'
+import { isExistNetworkAssets, resolveImageDir } from '../utils/DataUtil';
+import { unlinkSync, unlink, rmdirSync, listFileSyncs } from '../utils/FileUtil'
+
+const animationManagerV12 = (function () {
+  var moduleOb = {};
+  var registeredAnimations = [];
+  var playingAnimationsNum = 0;
+  var _looperStopped = true;
+  var _packageName = '';
+  var _playingFrameRate = 0;
+  var _userPlayingFrameRate = 0;
+  var _looper = null;
+
+  // web only
+  function registerAnimation(element, animationData) {
+    if (!element) {
+      return null;
+    }
+
+    let len = registeredAnimations.length
+    for (let i = 0; i < len; i++) {
+      if (registeredAnimations[i].elem !== null && registeredAnimations[i].elem === element) {
+        return registeredAnimations[i].animation;
+      }
+    }
+
+    var animItem = new AnimationItem();
+    setupAnimation(animItem, element);
+    animItem.setData(element, animationData);
+    return animItem;
+  }
+
+  // web only
+  function getRegisteredAnimations() {
+    var animations = [];
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      animations.push(registeredAnimations[i].animation);
+    }
+    return animations;
+  }
+
+  function pickMaxFrameRate() {
+    let maxFrameRate = 0;
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i++) {
+      let animItem = registeredAnimations[i].animation;
+      if(!animItem._idle) {
+        let fr = animItem.getFrameRate();
+        console.info(`<${animItem.packageName}>--lottie_ohos check fr from ${animItem.name} with ${fr} fps. running fr is ${_playingFrameRate}`);
+        if (fr > maxFrameRate) {
+          maxFrameRate = fr;
+        }
+      }
+    }
+
+    if (_userPlayingFrameRate > 0 && _userPlayingFrameRate < maxFrameRate ) {
+      return _userPlayingFrameRate; // user already set lower frame rate. so ignore content fr for better performance
+    }
+
+    return maxFrameRate;
+  }
+
+  function addPlayingCount() {
+    playingAnimationsNum += 1;
+    if (playingAnimationsNum > 0) {
+      activate();
+    }
+  }
+
+  function subtractPlayingCount() {
+    playingAnimationsNum -= 1;
+    if (playingAnimationsNum <= 0) {
+      deactivate()
+    }
+  }
+
+  function onAnimationItemLoaded(animItem) {
+    console.info(`<${animItem.packageName}>--lottie_ohos animation created: ${animItem.name} with ${animItem.frameRate} fps`)
+
+    _packageName = animItem.packageName;
+  }
+
+  function onAnimationItemDestroy(ev) {
+    let animItem = ev.target;
+    let len = registeredAnimations.length
+    for (let i = len-1; i >= 0; i--) {
+      if (registeredAnimations[i].animation === animItem) {
+        registeredAnimations[i].animation = null;
+        registeredAnimations.splice(i, 1);
+        console.info(`<${animItem.packageName}>--lottie_ohos animation destroyed: ${animItem.name} with ${animItem.frameRate} fps`)
+      }
+    }
+    
+    if(registeredAnimations.length <= 0) {
+      deactivate();
+    }
+  }
+
+  function onAnimationItemActive(animItem) {
+    console.info(`<${animItem.packageName}>--lottie_ohos animation activated: ${animItem.name} with ${animItem.getFrameRate()} fps`)
+
+    if(animItem.getFrameRate() > _playingFrameRate) {
+      //æœ‰æ›´é«˜å¸§ç‡çš„åŠ¨ç”»æ´»åŠ¨ï¼Œéœ€è¦åˆ·æ–°å¸§ç‡
+      let fr = pickMaxFrameRate();
+      requestAnimatorFrameRateIfNeeded(fr);
+    }
+
+    addPlayingCount()
+  }
+
+  function onAnimationItemIdle(animItem) {
+    console.info(`<${animItem.packageName}>--lottie_ohos animation deactivated: '${animItem.name}' with ${animItem.getFrameRate()} fps`)
+
+    subtractPlayingCount()
+
+    if(animItem.getFrameRate() >= _playingFrameRate) {
+      //æœ€é«˜å¸§ç‡çš„åŠ¨ç”»æš‚åœï¼Œéœ€è¦åˆ·æ–°ä¸ºç¬¬äºŒé«˜çš„å¸§ç‡å€¼
+      let fr = pickMaxFrameRate();
+      requestAnimatorFrameRateIfNeeded(fr);
+    }
+  }
+
+  function setupAnimation(animItem, element) {
+    animItem.addEventListener('destroy', onAnimationItemDestroy);
+    animItem.addEventListener('_active', onAnimationItemActive);
+    animItem.addEventListener('_idle', onAnimationItemIdle);
+    animItem.addEventListener('DOMLoaded', onAnimationItemLoaded);
+    registeredAnimations.push({ elem: element, animation: animItem });
+  }
+
+  function loadAnimation(params) {
+    console.info(`<${params.packageName ? params.packageName : ""}>--lottie_ohos loadAnimation. ${params.name ? params.name : ""}`
+      + `${params.uri ? " from " + params.uri : (params.path ? " from " + params.path : "")}`);
+    var animItem = new AnimationItem();
+    setupAnimation(animItem, null);
+    animItem.setParams(params);
+    return animItem;
+  }
+
+  function setSpeed(val, animationName) {
+    console.info(`<${_packageName}>--lottie_ohos setSpeed.${val}, ${animationName ? animationName : ""}`);
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.setSpeed(val, animationName);
+      }
+    }
+  }
+
+  function setDirection(val, animationName) {
+    console.info(`<${_packageName}>--lottie_ohos setDirection.${val}, ${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.setDirection(val, animationName);
+      }
+    }
+  }
+
+  function play(animationName) {
+    console.info(`<${_packageName}>--lottie_ohos play.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.play(animationName);
+      }
+    }
+  }
+
+  function resume(timeStamp, displaySynced) {
+    let len = registeredAnimations.length;
+    // console.debug(`<${_packageName}>--lottie_ohos resume: ${timeStamp.toFixed(0)} for total ${len} animation(s)`);
+
+    for (let i = 0; i < len; i += 1) {
+      registeredAnimations[i].animation.resume(timeStamp, displaySynced);
+    }
+  }
+
+  function pause(animationName) {
+    console.info(`<${_packageName}>--lottie_ohos pause.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.pause(animationName);
+      }
+    }
+  }
+
+  function goToAndStop(value, isFrame, animationName) {
+    // console.debug(`<${_packageName}>--lottie_ohos goToAndStop.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.goToAndStop(value, isFrame, animationName);
+      }
+    }
+  }
+
+  function goToAndPlay(value, isFrame, animationName) {
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.goToAndPlay(value, isFrame, animationName);
+      }
+    }
+  }
+
+  function stop(animationName) {
+    console.info(`<${_packageName}>--lottie_ohos stop.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.stop(animationName);
+      }
+    }
+  }
+
+  function togglePause(animationName) {
+    console.info(`<${_packageName}>--lottie_ohos togglePause.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.togglePause(animationName);
+      }
+    }
+  }
+
+  /**
+   * è®¾ç½®packageName
+   * @param name åº”ç”¨çš„åŒ…å
+   */
+  function setPackageName(name) {
+    console.info(`<${_packageName}>--lottie_ohos setPackageName.${name}`);
+    _packageName = name;
+  }
+
+  /**
+   * è®¾ç½®æ‰€æœ‰åŠ¨ç”»çš„æœ€å¤§æ’­æ”¾å¸§ç‡
+   * @param frameRate å¸§ç‡
+   */
+  function setFrameRate(frameRate) {
+    console.info(`<${_packageName}>--lottie_ohos setFrameRate: ${frameRate}`);
+    _userPlayingFrameRate = frameRate;
+
+    let maxFr = pickMaxFrameRate();
+    requestAnimatorFrameRateIfNeeded(maxFr);
+  }
+
+  function requestAnimatorFrameRateIfNeeded(frameRate) {
+    let looper = getSingletonLooper();
+    if(frameRate === 0) {
+      console.info(`<${_packageName}>--lottie_ohos cancel fr request.`)
+      deactivate();
+      return
+    }
+
+    if (frameRate !== _playingFrameRate) {
+      if (frameRate > 0 && frameRate <= 120) {
+        _playingFrameRate = frameRate;
+        let expectedFrameRate = {
+          min: 0,
+          max: 120,
+          expected: _playingFrameRate
+        }
+        console.info(`<${_packageName}>--lottie_ohos request fr: ${_playingFrameRate}`)
+        looper.setExpectedFrameRateRange(expectedFrameRate);
+      }
+    }
+  }
+
+  function destroy(animationName) {
+    console.info(`<${_packageName}>--lottie_ohos destroy.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length
+    for (let i = (len - 1); i >= 0; i -= 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        //æ‰¾åˆ°å³å°†è¦è¢«destroyçš„åŠ¨ç”»ï¼Œé”€æ¯ä¹‹ã€‚ä¼šè§¦å‘å›è°ƒï¼Œåœ¨å›è°ƒä¸­è¿›è¡ŒçŠ¶æ€æ¸…ç†
+        let anim = registeredAnimations[i].animation;
+        anim.destroy(animationName);
+        // æŒ‰åŠ¨ç”»é‡Šæ”¾ bez storedData ç¼“å­˜é¡¹ï¼ˆå¼•ç”¨è®¡æ•°å½’é›¶çš„åˆ é™¤ï¼‰ï¼Œé¿å…åªåœ¨å…¨éƒ¨é”€æ¯æ—¶æ‰æ¸…ç†
+        if (anim) {
+          bez.releaseAnimation(anim);
+        }
+      }
+    }
+    if (registeredAnimations.length === 0) {
+      bez.clearCache();
+    }
+  }
+
+  // html only
+  function searchAnimations(animationData, standalone, renderer) {
+    if(!document) {
+      return;
+    }
+    let animElements = [].concat([].slice.call(document.getElementsByClassName('lottie')),
+      [].slice.call(document.getElementsByClassName('bodymovin')));
+    let lenAnims = animElements.length;
+    for (let i = 0; i < lenAnims; i += 1) {
+      if (renderer && !!animElements[i]) {
+        animElements[i].setAttribute('data-bm-type', renderer);
+      }
+      registerAnimation(animElements[i], animationData);
+    }
+    if (standalone && lenAnims === 0) {
+      if (!renderer) {
+        renderer = 'svg';
+      }
+      var body = document.getElementsByTagName('body')[0];
+      body.innerText = '';
+      var div = createTag('div');
+      div.style.width = '100%';
+      div.style.height = '100%';
+      div.setAttribute('data-bm-type', renderer);
+      body.appendChild(div);
+      registerAnimation(div, animationData);
+    }
+  }
+
+  function setContentMode(contentMode) {
+    // console.debug(`<${_packageName}>--lottie_ohos setContentMode.${contentMode}`);
+
+    let len = registeredAnimations.length
+    for (let i = 0; i < len; i += 1) {
+      if (!!registeredAnimations[i].animation) {
+        registeredAnimations[i].animation.setContentMode(contentMode);
+      }
+    }
+  }
+
+  function resize(width, height) {
+    // console.debug(`<${_packageName}>--lottie_ohos resize: ${width} x ${height}`);
+
+    let len = registeredAnimations.length
+    for (let  i = 0; i < len; i += 1) {
+      if (!!registeredAnimations[i].animation) {
+        registeredAnimations[i].animation.resize(width, height);
+      }
+    }
+  }
+
+  function getSingletonLooper() {
+    if (!!_looper) {
+      return _looper;
+    }
+
+    _looper = (function(callback) {
+      var looper = {};
+      var _displaySync = null;
+      var _animator = null;
+      var _DURATION_ = 20000;
+      var _monotonicTimeStampInMs = 0;
+      var _lastAnimatorProgress = 0;
+
+      function onframe(frameInfo) {
+        _monotonicTimeStampInMs = ~~(frameInfo.timestamp / 1000_000); // ns to ms then truncation to integer
+        callback(_monotonicTimeStampInMs, true);
+      }
+
+      try {
+        _displaySync = displaySync.create();
+        _displaySync.on("frame", onframe);
+
+        console.info(`<${_packageName}>--lottie_ohos displaySync created.`);
+
+        looper.first = function() {
+          console.info(`<${_packageName}>--lottie_ohos displaySync first`);
+        }
+
+        looper.start = function() {
+          _displaySync.start();
+        }
+
+        looper.stop = function() {
+          _displaySync.stop();
+        }
+
+        looper.setExpectedFrameRateRange = function(rateRange) {
+          _displaySync.setExpectedFrameRateRange(rateRange);
+        }
+
+        return looper;
+      } catch (e) {
+        console.info(`<${_packageName}>--lottie_ohos no displaySync. API level may be too low: ${e.message}`);
+        // fallback to animator
+      }
+
+      let options = {
+        duration: _DURATION_,
+        easing: "linear",
+        delay: 0,
+        fill: "forwards",
+        direction: "normal",
+        iterations: -1,
+        begin: 0,
+        end: 1
+      };
+      _animator = animator.create(options);
+      _animator.oncancel = () => {
+        _lastAnimatorProgress = 0;
+      }
+      _animator.onfinish = () => {
+        _lastAnimatorProgress = 0;
+      }
+      _animator.onframe = (progress) => {
+        //åœ¨æ¯ä¸€æ¬¡å¸§åŠ¨ç”»å›è°ƒæ—¶ï¼Œå¿½ç•¥ç³»ç»Ÿæ—¶é—´ï¼Œä»…ä»¥åŠ¨ç”»æ­¥è¿›æ¥è®¡ç®—ä¸‹ä¸€æ¬¡æ—¶é—´æˆ³ï¼Œé¿å…æ—¶é—´è°ƒæ•´å¼•èµ·çš„è·³å˜
+        _monotonicTimeStampInMs += _DURATION_ * ((progress - _lastAnimatorProgress + 1) % 1);
+        _lastAnimatorProgress = progress;
+        callback(_monotonicTimeStampInMs, false);
+      }
+
+      looper.first = function() {
+        _lastAnimatorProgress = 0;
+        _monotonicTimeStampInMs = Date.now();
+        console.info(`<${_packageName}>--lottie_ohos animator first: ${_monotonicTimeStampInMs.toFixed(0)}`);
+      }
+
+      looper.start = function() {
+        _animator.play();
+      }
+
+      looper.stop = function() {
+        //do not call '_animator.finish' function which will further call onframe causing stack overflow.
+        _animator.cancel();
+      }
+
+      looper.setExpectedFrameRateRange = function(rateRange) {
+        if(_animator.setExpectedFrameRateRange) {
+          _animator.setExpectedFrameRateRange(rateRange);
+        } else {
+          console.info(`<${_packageName}>--lottie_ohos animator no displaySync. API level may be too low.`);
+        }
+      }
+
+      console.info(`<${_packageName}>--lottie_ohos animator created.`);
+
+      return looper;
+    }(resume));
+
+    return _looper;
+  }
+
+  function activate() {
+    if (playingAnimationsNum > 0 && _looperStopped) {
+
+      console.info(`<${_packageName}>--lottie_ohos activate.`);
+      getSingletonLooper().first();
+      getSingletonLooper().start();
+
+      _looperStopped = false
+    }
+  }
+
+  function deactivate() {
+    if(!_looperStopped) {
+      _looperStopped = true;
+      console.info(`<${_packageName}>--lottie_ohos deactivate.`);
+      _playingFrameRate = 0;
+      getSingletonLooper().stop()
+    }
+  }
+
+  function freeze() {
+    // console.debug(`<${_packageName}>--lottie_ohos freeze.`);
+
+    deactivate();
+
+    let len = registeredAnimations.length;
+    for (let  i = 0; i < len; i += 1) {
+      if (!!registeredAnimations[i].animation) {
+        registeredAnimations[i].animation.stop();
+      }
+    }
+  }
+
+  function unfreeze() {
+    // console.debug(`<${_packageName}>--lottie_ohos unfreeze.`);
+    let len = registeredAnimations.length;
+    for (let  i = 0; i < len; i += 1) {
+      if (!!registeredAnimations[i].animation) {
+        registeredAnimations[i].animation.start();
+      }
+    }
+    
+    activate();
+  }
+
+  function setVolume(val, animationName) {
+    // console.debug(`<${_packageName}>--lottie_ohos setVolume.${val}, ${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.setVolume(val, animationName);
+      }
+    }
+  }
+
+  function mute(animationName) {
+    // console.debug(`<${_packageName}>--lottie_ohos mute.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.mute(animationName);
+      }
+    }
+  }
+
+  function unmute(animationName) {
+    // console.debug(`<${_packageName}>--lottie_ohos unmute.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.unmute(animationName);
+      }
+    }
+  }
+
+
+  /**
+   * æ¸…é™¤å•ä¸ªæ–‡ä»¶ç¼“å­˜ï¼ˆæ”¯æŒåŒæ­¥/å¼‚æ­¥æ¨¡å¼ï¼‰
+   * @param {string} path - æ–‡ä»¶è·¯å¾„ï¼ˆæ”¯æŒHTTP URLæ ¼å¼ï¼‰
+   * @param {Object} container - åŒ…å«JSONæ•°æ®çš„å®¹å™¨å¯¹è±¡
+   * @param {boolean} isSync - æ˜¯å¦ä½¿ç”¨åŒæ­¥æ¨¡å¼æ“ä½œ
+   */
+  function clearSingleFileCache(path, container, isSync) {
+    // å®‰å…¨æ ¡éªŒï¼šç¡®ä¿ä¸Šä¸‹æ–‡å­˜åœ¨
+    let context = getContext();
+    if(!context) return;
+
+    // å¤„ç†HTTPèµ„æºè·¯å¾„
+    if (path) {
+      // æŒ‰åŠ¨ç”»ç»´åº¦æ´¾ç”Ÿç‹¬ç«‹ç›®å½•ï¼ˆä¸ createFilesDir è§„åˆ™ä¸€è‡´ï¼Œjson ä¸å›¾ç‰‡å‡å­˜æ”¾äºæ­¤ï¼‰
+      let targetDirectory = resolveImageDir(path);
+
+      // æ‰§è¡Œç›®å½•æ¸…ç†
+      rmdir(targetDirectory,isSync);
+    }
+  }
+
+  /**
+   * å¼‚æ­¥æ¸…é™¤æ–‡ä»¶ç¼“å­˜
+   * @param {string} url - è¦æ¸…é™¤ç¼“å­˜çš„æ–‡ä»¶URLæˆ–æœ¬åœ°è·¯å¾„
+   * @param {Object|string} container - ç¼“å­˜å®¹å™¨å¯¹è±¡æˆ–ç›®å½•è·¯å¾„
+   */
+  function clearFileCache(url, container) {
+    clearFile(url, container, false);
+  }
+
+  /**
+   * åŒæ­¥æ¸…é™¤æ–‡ä»¶ç¼“å­˜
+   * @param {string} url - è¦æ¸…é™¤ç¼“å­˜çš„æ–‡ä»¶URLæˆ–æœ¬åœ°è·¯å¾„
+   * @param {Object|string} container - ç¼“å­˜å®¹å™¨å¯¹è±¡æˆ–ç›®å½•è·¯å¾„
+   */
+  function clearFileCacheSync(url, container) {
+    clearFile(url, container, true);
+  }
+
+  /**
+   * æ¸…ç†æ–‡ä»¶ç¼“å­˜ï¼ˆæ”¯æŒå•æ–‡ä»¶æˆ–å…¨å±€æ¸…ç†ï¼‰
+   * @param {string} [url] - å¯é€‰çš„æ–‡ä»¶URLè·¯å¾„ï¼Œå­˜åœ¨æ—¶æ¸…ç†æŒ‡å®šæ–‡ä»¶ç¼“å­˜
+   * @param {Object} container - åŒ…å«JSONæ•°æ®çš„å®¹å™¨å¯¹è±¡ï¼Œç”¨äºè§£æå…³è”èµ„æº
+   * @param {boolean} isSync - æ˜¯å¦ä½¿ç”¨åŒæ­¥æ¨¡å¼æ‰§è¡Œæ¸…ç†æ“ä½œ
+   */
+  function clearFile(url, container, isSync) {
+    // å®‰å…¨æ ¡éªŒï¼šç¡®ä¿ä¸Šä¸‹æ–‡å­˜åœ¨
+    let context = getContext();
+    if (!context) {
+      return;
+    }
+
+    if (url) {
+      // å•æ–‡ä»¶æ¸…ç†æ¨¡å¼ï¼šç²¾ç¡®æ¸…ç†æŒ‡å®šURLå¯¹åº”çš„ç¼“å­˜
+      clearSingleFileCache(url, container, isSync);
+      return;
+    }
+    let fileDir = `${context.filesDir}/lottie`; // åº”ç”¨ç§æœ‰æ–‡ä»¶ç›®å½•
+    let cacheDir = `${context.cacheDir}/lottie`; // ç³»ç»Ÿç¼“å­˜ç›®å½•
+
+    // æ‰§è¡Œæ¸…ç†æ“ä½œï¼ˆåŒæ­¥/å¼‚æ­¥æ¨¡å¼ï¼‰
+    rmdir(fileDir, isSync);
+    rmdir(cacheDir, isSync);
+  }
+
+  /**
+   * åˆ é™¤æŒ‡å®šèµ„æºæ–‡ä»¶
+   * @param {string} path - åŸºç¡€ç›®å½•è·¯å¾„
+   * @param {Object} assets - èµ„æºå¯¹è±¡ï¼ŒåŒ…å«idå’Œp(è·¯å¾„)å±æ€§
+   * @param {Array} filenames - æ–‡ä»¶åæ•°ç»„
+   * @param {boolean} isSync - æ˜¯å¦åŒæ­¥åˆ é™¤æ ‡å¿—
+   */
+  function rmAssetsDir(path, assets, filenames, isSync) {
+    // åˆ¤æ–­æ˜¯å¦ä¸ºHTTPèµ„æºï¼ˆé€šè¿‡æ£€æŸ¥è·¯å¾„æ˜¯å¦ä»¥httpå¼€å¤´ï¼‰
+    let isHttp = assets?.p?.startsWith('http');
+
+    if (isHttp) {
+      // æ„é€ ç›®æ ‡æ–‡ä»¶åï¼ˆassets.id + '.png'ï¼‰
+      const targetFilename = `${assets.id}.png`;
+      const fileIndex = filenames.indexOf(targetFilename);
+
+      // æ‰¾åˆ°åŒ¹é…æ–‡ä»¶æ—¶æ‰§è¡Œåˆ é™¤
+      if (fileIndex !== -1) {
+        if (isSync) {
+          unlinkSync(path + filenames[fileIndex]);
+        } else {
+          unlink(path + filenames[fileIndex]);
+        }
+      }
+    }
+  }
+
+  /**
+   * æ ¹æ®è·¯å¾„åˆ é™¤æ–‡ä»¶æˆ–ç›®å½•
+   * @param {string} path - åŸºç¡€ç›®å½•è·¯å¾„
+   * @param {string} filename - æ–‡ä»¶/ç›®å½•å
+   * @param {boolean} isSync - æ˜¯å¦åŒæ­¥æ“ä½œæ ‡å¿—
+   */
+  function rmDirByPath(path, filename, isSync) {
+    let dirPath = path + '/' + filename;
+    // åˆ¤æ–­æ˜¯å¦æ–‡ä»¶å¤¹
+    try {
+      let isDirectory = fs.statSync(dirPath).isDirectory();
+      if (isDirectory) {
+        rmdirSync(dirPath);
+      } else {
+        if (isSync) {
+          unlinkSync(dirPath);
+        } else {
+          unlink(dirPath);
+        }
+      }
+    } catch (err) {
+      LogUtil.error('Method rmDirByPath execute error: ' + JSON.stringify(err));
+    }
+  }
+
+  /**
+   *  åˆ é™¤ç›®å½•
+   * @param path - ç›®æ ‡æ ¹ç›®å½•è·¯å¾„
+   * @param isSync - æ˜¯å¦åŒæ­¥æ“ä½œæ ‡å¿—
+   * @param jsonObj - èµ„æºæè¿°å¯¹è±¡ï¼ˆå¯é€‰ï¼‰
+   */
+  function rmdir(path, isSync, jsonObj) {
+    let filenames = listFileSyncs(path)
+    if (jsonObj) {
+      for (let i = 0; i < jsonObj.assets.length; i++) {
+        rmAssetsDir(path, jsonObj.assets[i], filenames, isSync);
+      }
+    } else {
+      for (let i = 0; i < filenames.length; i++) {
+        rmDirByPath(path, filenames[i], isSync);
+      }
+    }
+  }
+
+  function bindContext2dToCoordinator(context2d) {
+  }
+
+  function unbindContext2dFromCoordinator(context2d) {
+  }
+
+  function setAttachedCanvasHasVisibleArea(context2d, hasArea) {
+  }
+
+  moduleOb.registerAnimation = registerAnimation;
+  moduleOb.loadAnimation = loadAnimation;
+  moduleOb.setSpeed = setSpeed;
+  moduleOb.setDirection = setDirection;
+  moduleOb.play = play;
+  moduleOb.pause = pause;
+  moduleOb.stop = stop;
+  moduleOb.togglePause = togglePause;
+  moduleOb.searchAnimations = searchAnimations;
+  moduleOb.resize = resize;
+  moduleOb.clearFileCache = clearFileCache;
+  moduleOb.clearFileCacheSync = clearFileCacheSync;
+  // moduleOb.start = start;
+  moduleOb.goToAndStop = goToAndStop;
+  moduleOb.goToAndPlay = goToAndPlay;
+  moduleOb.destroy = destroy;
+  moduleOb.freeze = freeze;
+  moduleOb.unfreeze = unfreeze;
+  moduleOb.setVolume = setVolume;
+  moduleOb.mute = mute;
+  moduleOb.unmute = unmute;
+  moduleOb.getRegisteredAnimations = getRegisteredAnimations;
+  moduleOb.setPackageName = setPackageName;
+  moduleOb.setContentMode = setContentMode;
+  moduleOb.setFrameRate = setFrameRate;
+  moduleOb.bindContext2dToCoordinator = bindContext2dToCoordinator;
+  moduleOb.unbindContext2dFromCoordinator = unbindContext2dFromCoordinator;
+  moduleOb.setAttachedCanvasHasVisibleArea = setAttachedCanvasHasVisibleArea;
+  return moduleOb;
+}());
+
+export default animationManagerV12;
+ÔrE•§version¨mappings¥names§sources®sourcesContentÜÉ‘”    ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”  	 ‘”  
+ ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”    ‘”  ! ‘”  " ‘”  # ‘”  $ ‘”  % ‘”  & ‘”  ' ‘”  ( ‘”  ) ‘”  * ‘”  + ‘”  , ‘”  - ‘”  . ‘”  / ‘”  0 ‘”  1 ‘”  2 ‘”  3 ‘”  4 ‘”  5 ‘”  6 ‘”  7 ‘”  8 ‘”  9 ‘”  : ‘”  ; ‘”  < ‘”  = ‘”  > ‘”  ? ‘”  Ì@ ‘”  ÌA ‘”  ÌB ‘”  ÌC ‘”  ÌD ‘”  ÌE ‘”  ÌF ‘”  ÌG ‘”  ÌH ‘”  ÌI ‘”  ÌJ ‘”  ÌK ‘”  ÌL ‘”  ÌM ‘”  ÌN ‘”  ÌO ‘”  ÌP ‘”  ÌQ ‘”  ÌR ‘”  ÌS ‘”  ÌT ‘”  ÌU ‘”  ÌV ‘”  ÌW ‘”  ÌX ‘”  ÌY ‘”  ÌZ ‘”  Ì[ ‘”  Ì\ ‘”  Ì] ‘”  Ì^ ‘”  Ì_ ‘”  Ì` ‘”  Ìa ‘”  Ìb ‘”  Ìc ‘”  Ìd ‘”  Ìe ‘”  Ìf ‘”  Ìg ‘”  Ìh ‘”  Ìi ‘”  Ìj ‘”  Ìk ‘”  Ìl ‘”  Ìm ‘”  Ìn ‘”  Ìo ‘”  Ìp ‘”  Ìq ‘”  Ìr ‘”  Ìs ‘”  Ìt ‘”  Ìu ‘”  Ìv ‘”  Ìw ‘”  Ìx ‘”  Ìy ‘”  Ìz ‘”  Ì{ ‘”  Ì| ‘”  Ì} ‘”  Ì~ ‘”  Ì ‘”  Ì€ ‘”  Ì ‘”  Ì‚ ‘”  Ìƒ ‘”  Ì„ ‘”  Ì… ‘”  Ì† ‘”  Ì‡ ‘”  Ìˆ ‘”  Ì‰ ‘”  ÌŠ ‘”  Ì‹ ‘”  ÌŒ ‘”  Ì ‘”  Ì ‘”  Ì ‘”  Ì ‘”  Ì‘ ‘”  Ì’ ‘”  Ì“ ‘”  Ì” ‘”  Ì• ‘”  Ì– ‘”  Ì— ‘”  Ì˜ ‘”  Ì™ ‘”  Ìš ‘”  Ì› ‘”  Ìœ ‘”  Ì ‘”  Ì ‘”  ÌŸ ‘”  Ì  ‘”  Ì¡ ‘”  Ì¢ ‘”  Ì£ ‘”  Ì¤ ‘”  Ì¥ ‘”  Ì¦ ‘”  Ì§ ‘”  Ì¨ ‘”  Ì© ‘”  Ìª ‘”  Ì« ‘”  Ì¬ ‘”  Ì­ ‘”  Ì® ‘”  Ì¯ ‘”  Ì° ‘”  Ì± ‘”  Ì² ‘”  Ì³ ‘”  Ì´ ‘”  Ìµ ‘”  Ì¶ ‘”  Ì· ‘”  Ì¸ ‘”  Ì¹ ‘”  Ìº ‘”  Ì» ‘”  Ì¼ ‘”  Ì½ ‘”  Ì¾ ‘”  Ì¿ ‘”  ÌÀ ‘”  ÌÁ ‘”  ÌÂ ‘”  ÌÃ ‘”  ÌÄ ‘”  ÌÅ ‘”  ÌÆ ‘”  ÌÇ ‘”  ÌÈ ‘”  ÌÉ ‘”  ÌÊ ‘”  ÌË ‘”  ÌÌ ‘”  ÌÍ ‘”  ÌÎ ‘”  ÌÏ ‘”  ÌĞ ‘”  ÌÑ ‘”  ÌÒ ‘”  ÌÓ ‘”  ÌÔ ‘”  ÌÕ ‘”  ÌÖ ‘”  Ì× ‘”  ÌØ ‘”  ÌÙ ‘”  ÌÚ ‘”  ÌÛ ‘”  ÌÜ ‘”  Ìİ ‘”  ÌŞ ‘”  Ìß ‘”  Ìà ‘”  Ìá ‘”  Ìâ ‘”  Ìã ‘”  Ìä ‘”  Ìå ‘”  Ìæ ‘”  Ìç ‘”  Ìè ‘”  Ìé ‘”  Ìê ‘”  Ìë ‘”  Ìì ‘”  Ìí ‘”  Ìî ‘”  Ìï ‘”  Ìğ ‘”  Ìñ ‘”  Ìò ‘”  Ìó ‘”  Ìô ‘”  Ìõ ‘”  Ìö ‘”  Ì÷ ‘”  Ìø ‘”  Ìù ‘”  Ìú ‘”  Ìû ‘”  Ìü ‘”  Ìı ‘”  Ìş ‘”  Ìÿ ‘”  Í  ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í	 ‘”  Í
+ ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í  ‘”  Í! ‘”  Í" ‘”  Í# ‘”  Í$ ‘”  Í% ‘”  Í& ‘”  Í' ‘”  Í( ‘”  Í) ‘”  Í* ‘”  Í+ ‘”  Í, ‘”  Í- ‘”  Í. ‘”  Í/ ‘”  Í0 ‘”  Í1 ‘”  Í2 ‘”  Í3 ‘”  Í4 ‘”  Í5 ‘”  Í6 ‘”  Í7 ‘”  Í8 ‘”  Í9 ‘”  Í: ‘”  Í; ‘”  Í< ‘”  Í= ‘”  Í> ‘”  Í? ‘”  Í@ ‘”  ÍA ‘”  ÍB ‘”  ÍC ‘”  ÍD ‘”  ÍE ‘”  ÍF ‘”  ÍG ‘”  ÍH ‘”  ÍI ‘”  ÍJ ‘”  ÍK ‘”  ÍL ‘”  ÍM ‘”  ÍN ‘”  ÍO ‘”  ÍP ‘”  ÍQ ‘”  ÍR ‘”  ÍS ‘”  ÍT ‘”  ÍU ‘”  ÍV ‘”  ÍW ‘”  ÍX ‘”  ÍY ‘”  ÍZ ‘”  Í[ ‘”  Í\ ‘”  Í] ‘”  Í^ ‘”  Í_ ‘”  Í` ‘”  Ía ‘”  Íb ‘”  Íc ‘”  Íd ‘”  Íe ‘”  Íf ‘”  Íg ‘”  Íh ‘”  Íi ‘”  Íj ‘”  Ík ‘”  Íl ‘”  Ím ‘”  Ín ‘”  Ío ‘”  Íp ‘”  Íq ‘”  Ír ‘”  Ís ‘”  Ít ‘”  Íu ‘”  Ív ‘”  Íw ‘”  Íx ‘”  Íy ‘”  Íz ‘”  Í{ ‘”  Í| ‘”  Í} ‘”  Í~ ‘”  Í ‘”  Í€ ‘”  Í ‘”  Í‚ ‘”  Íƒ ‘”  Í„ ‘”  Í… ‘”  Í† ‘”  Í‡ ‘”  Íˆ ‘”  Í‰ ‘”  ÍŠ ‘”  Í‹ ‘”  ÍŒ ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í‘ ‘”  Í’ ‘”  Í“ ‘”  Í” ‘”  Í• ‘”  Í– ‘”  Í— ‘”  Í˜ ‘”  Í™ ‘”  Íš ‘”  Í› ‘”  Íœ ‘”  Í ‘”  Í ‘”  ÍŸ ‘”  Í  ‘”  Í¡ ‘”  Í¢ ‘”  Í£ ‘”  Í¤ ‘”  Í¥ ‘”  Í¦ ‘”  Í§ ‘”  Í¨ ‘”  Í© ‘”  Íª ‘”  Í« ‘”  Í¬ ‘”  Í­ ‘”  Í® ‘”  Í¯ ‘”  Í° ‘”  Í± ‘”  Í² ‘”  Í³ ‘”  Í´ ‘”  Íµ ‘”  Í¶ ‘”  Í· ‘”  Í¸ ‘”  Í¹ ‘”  Íº ‘”  Í» ‘”  Í¼ ‘”  Í½ ‘”  Í¾ ‘”  Í¿ ‘”  ÍÀ ‘”  ÍÁ ‘”  ÍÂ ‘”  ÍÃ ‘”  ÍÄ ‘”  ÍÅ ‘”  ÍÆ ‘”  ÍÇ ‘”  ÍÈ ‘”  ÍÉ ‘”  ÍÊ ‘”  ÍË ‘”  ÍÌ ‘”  ÍÍ ‘”  ÍÎ ‘”  ÍÏ ‘”  ÍĞ ‘”  ÍÑ ‘”  ÍÒ ‘”  ÍÓ ‘”  ÍÔ ‘”  ÍÕ ‘”  ÍÖ ‘”  Í× ‘”  ÍØ ‘”  ÍÙ ‘”  ÍÚ ‘”  ÍÛ ‘”  ÍÜ ‘”  Íİ ‘”  ÍŞ ‘”  Íß ‘”  Íà ‘”  Íá ‘”  Íâ ‘”  Íã ‘”  Íä ‘”  Íå ‘”  Íæ ‘”  Íç ‘”  Íè ‘”  Íé ‘”  Íê ‘”  Íë ‘”  Íì ‘”  Íí ‘”  Íî ‘”  Íï ‘”  Íğ ‘”  Íñ ‘”  Íò ‘”  Íó ‘”  Íô ‘”  Íõ ‘”  Íö ‘”  Í÷ ‘”  Íø ‘”  Íù ‘”  Íú ‘”  Íû ‘”  Íü ‘”  Íı ‘”  Íş ‘”  Íÿ ‘”  Í  ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í	 ‘”  Í
+ ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í  ‘”  Í! ‘”  Í" ‘”  Í# ‘”  Í$ ‘”  Í% ‘”  Í& ‘”  Í' ‘”  Í( ‘”  Í) ‘”  Í* ‘”  Í+ ‘”  Í, ‘”  Í- ‘”  Í. ‘”  Í/ ‘”  Í0 ‘”  Í1 ‘”  Í2 ‘”  Í3 ‘”  Í4 ‘”  Í5 ‘”  Í6 ‘”  Í7 ‘”  Í8 ‘”  Í9 ‘”  Í: ‘”  Í; ‘”  Í< ‘”  Í= ‘”  Í> ‘”  Í? ‘”  Í@ ‘”  ÍA ‘”  ÍB ‘”  ÍC ‘”  ÍD ‘”  ÍE ‘”  ÍF ‘”  ÍG ‘”  ÍH ‘”  ÍI ‘”  ÍJ ‘”  ÍK ‘”  ÍL ‘”  ÍM ‘”  ÍN ‘”  ÍO ‘”  ÍP ‘”  ÍQ ‘”  ÍR ‘”  ÍS ‘”  ÍT ‘”  ÍU ‘”  ÍV ‘”  ÍW ‘”  ÍX ‘”  ÍY ‘”  ÍZ ‘”  Í[ ‘”  Í\ ‘”  Í] ‘”  Í^ ‘”  Í_ ‘”  Í` ‘”  Ía ‘”  Íb ‘”  Íc ‘”  Íd ‘”  Íe ‘”  Íf ‘”  Íg ‘”  Íh ‘”  Íi ‘”  Íj ‘”  Ík ‘”  Íl ‘”  Ím ‘”  Ín ‘”  Ío ‘”  Íp ‘”  Íq ‘”  Ír ‘”  Ís ‘”  Ít ‘”  Íu ‘”  Ív ‘”  Íw ‘”  Íx ‘”  Íy ‘”  Íz ‘”  Í{ ‘”  Í| ‘”  Í} ‘”  Í~ ‘”  Í ‘”  Í€ ‘”  Í ‘”  Í‚ ‘”  Íƒ ‘”  Í„ ‘”  Í… ‘”  Í† ‘”  Í‡ ‘”  Íˆ ‘”  Í‰ ‘”  ÍŠ ‘”  Í‹ ‘”  ÍŒ ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í‘ ‘”  Í’ ‘”  Í“ ‘”  Í” ‘”  Í• ‘”  Í– ‘”  Í— ‘”  Í˜ ‘”  Í™ ‘”  Íš ‘”  Í› ‘”  Íœ ‘”  Í ‘”  Í ‘”  ÍŸ ‘”  Í  ‘”  Í¡ ‘”  Í¢ ‘”  Í£ ‘”  Í¤ ‘”  Í¥ ‘”  Í¦ ‘”  Í§ ‘”  Í¨ ‘”  Í© ‘”  Íª ‘”  Í« ‘”  Í¬ ‘”  Í­ ‘”  Í® ‘”  Í¯ ‘”  Í° ‘”  Í± ‘”  Í² ‘”  Í³ ‘”  Í´ ‘”  Íµ ‘”  Í¶ ‘”  Í· ‘”  Í¸ ‘”  Í¹ ‘”  Íº ‘”  Í» ‘”  Í¼ ‘”  Í½ ‘”  Í¾ ‘”  Í¿ ‘”  ÍÀ ‘”  ÍÁ ‘”  ÍÂ ‘”  ÍÃ ‘”  ÍÄ ‘”  ÍÅ ‘”  ÍÆ ‘”  ÍÇ ‘Ù C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\animation\AnimationManagerV12.js‘ÚY€import createTag from '../utils/helpers/html_elements';
+import AnimationItem from './AnimationItem';
+import displaySync from '@ohos.graphics.displaySync'
+import animator from '@ohos.animator';
+import fs from '@ohos.file.fs';
+import bez from '../utils/bez';
+import { LogUtil } from '../utils/LogUtil'
+import { isExistNetworkAssets, resolveImageDir } from '../utils/DataUtil';
+import { unlinkSync, unlink, rmdirSync, listFileSyncs } from '../utils/FileUtil'
+
+const animationManagerV12 = (function () {
+  var moduleOb = {};
+  var registeredAnimations = [];
+  var playingAnimationsNum = 0;
+  var _looperStopped = true;
+  var _packageName = '';
+  var _playingFrameRate = 0;
+  var _userPlayingFrameRate = 0;
+  var _looper = null;
+
+  // web only
+  function registerAnimation(element, animationData) {
+    if (!element) {
+      return null;
+    }
+
+    let len = registeredAnimations.length
+    for (let i = 0; i < len; i++) {
+      if (registeredAnimations[i].elem !== null && registeredAnimations[i].elem === element) {
+        return registeredAnimations[i].animation;
+      }
+    }
+
+    var animItem = new AnimationItem();
+    setupAnimation(animItem, element);
+    animItem.setData(element, animationData);
+    return animItem;
+  }
+
+  // web only
+  function getRegisteredAnimations() {
+    var animations = [];
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      animations.push(registeredAnimations[i].animation);
+    }
+    return animations;
+  }
+
+  function pickMaxFrameRate() {
+    let maxFrameRate = 0;
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i++) {
+      let animItem = registeredAnimations[i].animation;
+      if(!animItem._idle) {
+        let fr = animItem.getFrameRate();
+        console.info(`<${animItem.packageName}>--lottie_ohos check fr from ${animItem.name} with ${fr} fps. running fr is ${_playingFrameRate}`);
+        if (fr > maxFrameRate) {
+          maxFrameRate = fr;
+        }
+      }
+    }
+
+    if (_userPlayingFrameRate > 0 && _userPlayingFrameRate < maxFrameRate ) {
+      return _userPlayingFrameRate; // user already set lower frame rate. so ignore content fr for better performance
+    }
+
+    return maxFrameRate;
+  }
+
+  function addPlayingCount() {
+    playingAnimationsNum += 1;
+    if (playingAnimationsNum > 0) {
+      activate();
+    }
+  }
+
+  function subtractPlayingCount() {
+    playingAnimationsNum -= 1;
+    if (playingAnimationsNum <= 0) {
+      deactivate()
+    }
+  }
+
+  function onAnimationItemLoaded(animItem) {
+    console.info(`<${animItem.packageName}>--lottie_ohos animation created: ${animItem.name} with ${animItem.frameRate} fps`)
+
+    _packageName = animItem.packageName;
+  }
+
+  function onAnimationItemDestroy(ev) {
+    let animItem = ev.target;
+    let len = registeredAnimations.length
+    for (let i = len-1; i >= 0; i--) {
+      if (registeredAnimations[i].animation === animItem) {
+        registeredAnimations[i].animation = null;
+        registeredAnimations.splice(i, 1);
+        console.info(`<${animItem.packageName}>--lottie_ohos animation destroyed: ${animItem.name} with ${animItem.frameRate} fps`)
+      }
+    }
+    
+    if(registeredAnimations.length <= 0) {
+      deactivate();
+    }
+  }
+
+  function onAnimationItemActive(animItem) {
+    console.info(`<${animItem.packageName}>--lottie_ohos animation activated: ${animItem.name} with ${animItem.getFrameRate()} fps`)
+
+    if(animItem.getFrameRate() > _playingFrameRate) {
+      //æœ‰æ›´é«˜å¸§ç‡çš„åŠ¨ç”»æ´»åŠ¨ï¼Œéœ€è¦åˆ·æ–°å¸§ç‡
+      let fr = pickMaxFrameRate();
+      requestAnimatorFrameRateIfNeeded(fr);
+    }
+
+    addPlayingCount()
+  }
+
+  function onAnimationItemIdle(animItem) {
+    console.info(`<${animItem.packageName}>--lottie_ohos animation deactivated: '${animItem.name}' with ${animItem.getFrameRate()} fps`)
+
+    subtractPlayingCount()
+
+    if(animItem.getFrameRate() >= _playingFrameRate) {
+      //æœ€é«˜å¸§ç‡çš„åŠ¨ç”»æš‚åœï¼Œéœ€è¦åˆ·æ–°ä¸ºç¬¬äºŒé«˜çš„å¸§ç‡å€¼
+      let fr = pickMaxFrameRate();
+      requestAnimatorFrameRateIfNeeded(fr);
+    }
+  }
+
+  function setupAnimation(animItem, element) {
+    animItem.addEventListener('destroy', onAnimationItemDestroy);
+    animItem.addEventListener('_active', onAnimationItemActive);
+    animItem.addEventListener('_idle', onAnimationItemIdle);
+    animItem.addEventListener('DOMLoaded', onAnimationItemLoaded);
+    registeredAnimations.push({ elem: element, animation: animItem });
+  }
+
+  function loadAnimation(params) {
+    console.info(`<${params.packageName ? params.packageName : ""}>--lottie_ohos loadAnimation. ${params.name ? params.name : ""}`
+      + `${params.uri ? " from " + params.uri : (params.path ? " from " + params.path : "")}`);
+    var animItem = new AnimationItem();
+    setupAnimation(animItem, null);
+    animItem.setParams(params);
+    return animItem;
+  }
+
+  function setSpeed(val, animationName) {
+    console.info(`<${_packageName}>--lottie_ohos setSpeed.${val}, ${animationName ? animationName : ""}`);
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.setSpeed(val, animationName);
+      }
+    }
+  }
+
+  function setDirection(val, animationName) {
+    console.info(`<${_packageName}>--lottie_ohos setDirection.${val}, ${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.setDirection(val, animationName);
+      }
+    }
+  }
+
+  function play(animationName) {
+    console.info(`<${_packageName}>--lottie_ohos play.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.play(animationName);
+      }
+    }
+  }
+
+  function resume(timeStamp, displaySynced) {
+    let len = registeredAnimations.length;
+    // console.debug(`<${_packageName}>--lottie_ohos resume: ${timeStamp.toFixed(0)} for total ${len} animation(s)`);
+
+    for (let i = 0; i < len; i += 1) {
+      registeredAnimations[i].animation.resume(timeStamp, displaySynced);
+    }
+  }
+
+  function pause(animationName) {
+    console.info(`<${_packageName}>--lottie_ohos pause.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.pause(animationName);
+      }
+    }
+  }
+
+  function goToAndStop(value, isFrame, animationName) {
+    // console.debug(`<${_packageName}>--lottie_ohos goToAndStop.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.goToAndStop(value, isFrame, animationName);
+      }
+    }
+  }
+
+  function goToAndPlay(value, isFrame, animationName) {
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.goToAndPlay(value, isFrame, animationName);
+      }
+    }
+  }
+
+  function stop(animationName) {
+    console.info(`<${_packageName}>--lottie_ohos stop.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.stop(animationName);
+      }
+    }
+  }
+
+  function togglePause(animationName) {
+    console.info(`<${_packageName}>--lottie_ohos togglePause.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length;
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.togglePause(animationName);
+      }
+    }
+  }
+
+  /**
+   * è®¾ç½®packageName
+   * @param name åº”ç”¨çš„åŒ…å
+   */
+  function setPackageName(name) {
+    console.info(`<${_packageName}>--lottie_ohos setPackageName.${name}`);
+    _packageName = name;
+  }
+
+  /**
+   * è®¾ç½®æ‰€æœ‰åŠ¨ç”»çš„æœ€å¤§æ’­æ”¾å¸§ç‡
+   * @param frameRate å¸§ç‡
+   */
+  function setFrameRate(frameRate) {
+    console.info(`<${_packageName}>--lottie_ohos setFrameRate: ${frameRate}`);
+    _userPlayingFrameRate = frameRate;
+
+    let maxFr = pickMaxFrameRate();
+    requestAnimatorFrameRateIfNeeded(maxFr);
+  }
+
+  function requestAnimatorFrameRateIfNeeded(frameRate) {
+    let looper = getSingletonLooper();
+    if(frameRate === 0) {
+      console.info(`<${_packageName}>--lottie_ohos cancel fr request.`)
+      deactivate();
+      return
+    }
+
+    if (frameRate !== _playingFrameRate) {
+      if (frameRate > 0 && frameRate <= 120) {
+        _playingFrameRate = frameRate;
+        let expectedFrameRate = {
+          min: 0,
+          max: 120,
+          expected: _playingFrameRate
+        }
+        console.info(`<${_packageName}>--lottie_ohos request fr: ${_playingFrameRate}`)
+        looper.setExpectedFrameRateRange(expectedFrameRate);
+      }
+    }
+  }
+
+  function destroy(animationName) {
+    console.info(`<${_packageName}>--lottie_ohos destroy.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length
+    for (let i = (len - 1); i >= 0; i -= 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        //æ‰¾åˆ°å³å°†è¦è¢«destroyçš„åŠ¨ç”»ï¼Œé”€æ¯ä¹‹ã€‚ä¼šè§¦å‘å›è°ƒï¼Œåœ¨å›è°ƒä¸­è¿›è¡ŒçŠ¶æ€æ¸…ç†
+        let anim = registeredAnimations[i].animation;
+        anim.destroy(animationName);
+        // æŒ‰åŠ¨ç”»é‡Šæ”¾ bez storedData ç¼“å­˜é¡¹ï¼ˆå¼•ç”¨è®¡æ•°å½’é›¶çš„åˆ é™¤ï¼‰ï¼Œé¿å…åªåœ¨å…¨éƒ¨é”€æ¯æ—¶æ‰æ¸…ç†
+        if (anim) {
+          bez.releaseAnimation(anim);
+        }
+      }
+    }
+    if (registeredAnimations.length === 0) {
+      bez.clearCache();
+    }
+  }
+
+  // html only
+  function searchAnimations(animationData, standalone, renderer) {
+    if(!document) {
+      return;
+    }
+    let animElements = [].concat([].slice.call(document.getElementsByClassName('lottie')),
+      [].slice.call(document.getElementsByClassName('bodymovin')));
+    let lenAnims = animElements.length;
+    for (let i = 0; i < lenAnims; i += 1) {
+      if (renderer && !!animElements[i]) {
+        animElements[i].setAttribute('data-bm-type', renderer);
+      }
+      registerAnimation(animElements[i], animationData);
+    }
+    if (standalone && lenAnims === 0) {
+      if (!renderer) {
+        renderer = 'svg';
+      }
+      var body = document.getElementsByTagName('body')[0];
+      body.innerText = '';
+      var div = createTag('div');
+      div.style.width = '100%';
+      div.style.height = '100%';
+      div.setAttribute('data-bm-type', renderer);
+      body.appendChild(div);
+      registerAnimation(div, animationData);
+    }
+  }
+
+  function setContentMode(contentMode) {
+    // console.debug(`<${_packageName}>--lottie_ohos setContentMode.${contentMode}`);
+
+    let len = registeredAnimations.length
+    for (let i = 0; i < len; i += 1) {
+      if (!!registeredAnimations[i].animation) {
+        registeredAnimations[i].animation.setContentMode(contentMode);
+      }
+    }
+  }
+
+  function resize(width, height) {
+    // console.debug(`<${_packageName}>--lottie_ohos resize: ${width} x ${height}`);
+
+    let len = registeredAnimations.length
+    for (let  i = 0; i < len; i += 1) {
+      if (!!registeredAnimations[i].animation) {
+        registeredAnimations[i].animation.resize(width, height);
+      }
+    }
+  }
+
+  function getSingletonLooper() {
+    if (!!_looper) {
+      return _looper;
+    }
+
+    _looper = (function(callback) {
+      var looper = {};
+      var _displaySync = null;
+      var _animator = null;
+      var _DURATION_ = 20000;
+      var _monotonicTimeStampInMs = 0;
+      var _lastAnimatorProgress = 0;
+
+      function onframe(frameInfo) {
+        _monotonicTimeStampInMs = ~~(frameInfo.timestamp / 1000_000); // ns to ms then truncation to integer
+        callback(_monotonicTimeStampInMs, true);
+      }
+
+      try {
+        _displaySync = displaySync.create();
+        _displaySync.on("frame", onframe);
+
+        console.info(`<${_packageName}>--lottie_ohos displaySync created.`);
+
+        looper.first = function() {
+          console.info(`<${_packageName}>--lottie_ohos displaySync first`);
+        }
+
+        looper.start = function() {
+          _displaySync.start();
+        }
+
+        looper.stop = function() {
+          _displaySync.stop();
+        }
+
+        looper.setExpectedFrameRateRange = function(rateRange) {
+          _displaySync.setExpectedFrameRateRange(rateRange);
+        }
+
+        return looper;
+      } catch (e) {
+        console.info(`<${_packageName}>--lottie_ohos no displaySync. API level may be too low: ${e.message}`);
+        // fallback to animator
+      }
+
+      let options = {
+        duration: _DURATION_,
+        easing: "linear",
+        delay: 0,
+        fill: "forwards",
+        direction: "normal",
+        iterations: -1,
+        begin: 0,
+        end: 1
+      };
+      _animator = animator.create(options);
+      _animator.oncancel = () => {
+        _lastAnimatorProgress = 0;
+      }
+      _animator.onfinish = () => {
+        _lastAnimatorProgress = 0;
+      }
+      _animator.onframe = (progress) => {
+        //åœ¨æ¯ä¸€æ¬¡å¸§åŠ¨ç”»å›è°ƒæ—¶ï¼Œå¿½ç•¥ç³»ç»Ÿæ—¶é—´ï¼Œä»…ä»¥åŠ¨ç”»æ­¥è¿›æ¥è®¡ç®—ä¸‹ä¸€æ¬¡æ—¶é—´æˆ³ï¼Œé¿å…æ—¶é—´è°ƒæ•´å¼•èµ·çš„è·³å˜
+        _monotonicTimeStampInMs += _DURATION_ * ((progress - _lastAnimatorProgress + 1) % 1);
+        _lastAnimatorProgress = progress;
+        callback(_monotonicTimeStampInMs, false);
+      }
+
+      looper.first = function() {
+        _lastAnimatorProgress = 0;
+        _monotonicTimeStampInMs = Date.now();
+        console.info(`<${_packageName}>--lottie_ohos animator first: ${_monotonicTimeStampInMs.toFixed(0)}`);
+      }
+
+      looper.start = function() {
+        _animator.play();
+      }
+
+      looper.stop = function() {
+        //do not call '_animator.finish' function which will further call onframe causing stack overflow.
+        _animator.cancel();
+      }
+
+      looper.setExpectedFrameRateRange = function(rateRange) {
+        if(_animator.setExpectedFrameRateRange) {
+          _animator.setExpectedFrameRateRange(rateRange);
+        } else {
+          console.info(`<${_packageName}>--lottie_ohos animator no displaySync. API level may be too low.`);
+        }
+      }
+
+      console.info(`<${_packageName}>--lottie_ohos animator created.`);
+
+      return looper;
+    }(resume));
+
+    return _looper;
+  }
+
+  function activate() {
+    if (playingAnimationsNum > 0 && _looperStopped) {
+
+      console.info(`<${_packageName}>--lottie_ohos activate.`);
+      getSingletonLooper().first();
+      getSingletonLooper().start();
+
+      _looperStopped = false
+    }
+  }
+
+  function deactivate() {
+    if(!_looperStopped) {
+      _looperStopped = true;
+      console.info(`<${_packageName}>--lottie_ohos deactivate.`);
+      _playingFrameRate = 0;
+      getSingletonLooper().stop()
+    }
+  }
+
+  function freeze() {
+    // console.debug(`<${_packageName}>--lottie_ohos freeze.`);
+
+    deactivate();
+
+    let len = registeredAnimations.length;
+    for (let  i = 0; i < len; i += 1) {
+      if (!!registeredAnimations[i].animation) {
+        registeredAnimations[i].animation.stop();
+      }
+    }
+  }
+
+  function unfreeze() {
+    // console.debug(`<${_packageName}>--lottie_ohos unfreeze.`);
+    let len = registeredAnimations.length;
+    for (let  i = 0; i < len; i += 1) {
+      if (!!registeredAnimations[i].animation) {
+        registeredAnimations[i].animation.start();
+      }
+    }
+    
+    activate();
+  }
+
+  function setVolume(val, animationName) {
+    // console.debug(`<${_packageName}>--lottie_ohos setVolume.${val}, ${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.setVolume(val, animationName);
+      }
+    }
+  }
+
+  function mute(animationName) {
+    // console.debug(`<${_packageName}>--lottie_ohos mute.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.mute(animationName);
+      }
+    }
+  }
+
+  function unmute(animationName) {
+    // console.debug(`<${_packageName}>--lottie_ohos unmute.${animationName ? animationName : ""}`);
+
+    let len = registeredAnimations.length
+    for (let i = 0; i < len; i += 1) {
+      if (!animationName || registeredAnimations[i].animation.name === animationName) {
+        registeredAnimations[i].animation.unmute(animationName);
+      }
+    }
+  }
+
+
+  /**
+   * æ¸…é™¤å•ä¸ªæ–‡ä»¶ç¼“å­˜ï¼ˆæ”¯æŒåŒæ­¥/å¼‚æ­¥æ¨¡å¼ï¼‰
+   * @param {string} path - æ–‡ä»¶è·¯å¾„ï¼ˆæ”¯æŒHTTP URLæ ¼å¼ï¼‰
+   * @param {Object} container - åŒ…å«JSONæ•°æ®çš„å®¹å™¨å¯¹è±¡
+   * @param {boolean} isSync - æ˜¯å¦ä½¿ç”¨åŒæ­¥æ¨¡å¼æ“ä½œ
+   */
+  function clearSingleFileCache(path, container, isSync) {
+    // å®‰å…¨æ ¡éªŒï¼šç¡®ä¿ä¸Šä¸‹æ–‡å­˜åœ¨
+    let context = getContext();
+    if(!context) return;
+
+    // å¤„ç†HTTPèµ„æºè·¯å¾„
+    if (path) {
+      // æŒ‰åŠ¨ç”»ç»´åº¦æ´¾ç”Ÿç‹¬ç«‹ç›®å½•ï¼ˆä¸ createFilesDir è§„åˆ™ä¸€è‡´ï¼Œjson ä¸å›¾ç‰‡å‡å­˜æ”¾äºæ­¤ï¼‰
+      let targetDirectory = resolveImageDir(path);
+
+      // æ‰§è¡Œç›®å½•æ¸…ç†
+      rmdir(targetDirectory,isSync);
+    }
+  }
+
+  /**
+   * å¼‚æ­¥æ¸…é™¤æ–‡ä»¶ç¼“å­˜
+   * @param {string} url - è¦æ¸…é™¤ç¼“å­˜çš„æ–‡ä»¶URLæˆ–æœ¬åœ°è·¯å¾„
+   * @param {Object|string} container - ç¼“å­˜å®¹å™¨å¯¹è±¡æˆ–ç›®å½•è·¯å¾„
+   */
+  function clearFileCache(url, container) {
+    clearFile(url, container, false);
+  }
+
+  /**
+   * åŒæ­¥æ¸…é™¤æ–‡ä»¶ç¼“å­˜
+   * @param {string} url - è¦æ¸…é™¤ç¼“å­˜çš„æ–‡ä»¶URLæˆ–æœ¬åœ°è·¯å¾„
+   * @param {Object|string} container - ç¼“å­˜å®¹å™¨å¯¹è±¡æˆ–ç›®å½•è·¯å¾„
+   */
+  function clearFileCacheSync(url, container) {
+    clearFile(url, container, true);
+  }
+
+  /**
+   * æ¸…ç†æ–‡ä»¶ç¼“å­˜ï¼ˆæ”¯æŒå•æ–‡ä»¶æˆ–å…¨å±€æ¸…ç†ï¼‰
+   * @param {string} [url] - å¯é€‰çš„æ–‡ä»¶URLè·¯å¾„ï¼Œå­˜åœ¨æ—¶æ¸…ç†æŒ‡å®šæ–‡ä»¶ç¼“å­˜
+   * @param {Object} container - åŒ…å«JSONæ•°æ®çš„å®¹å™¨å¯¹è±¡ï¼Œç”¨äºè§£æå…³è”èµ„æº
+   * @param {boolean} isSync - æ˜¯å¦ä½¿ç”¨åŒæ­¥æ¨¡å¼æ‰§è¡Œæ¸…ç†æ“ä½œ
+   */
+  function clearFile(url, container, isSync) {
+    // å®‰å…¨æ ¡éªŒï¼šç¡®ä¿ä¸Šä¸‹æ–‡å­˜åœ¨
+    let context = getContext();
+    if (!context) {
+      return;
+    }
+
+    if (url) {
+      // å•æ–‡ä»¶æ¸…ç†æ¨¡å¼ï¼šç²¾ç¡®æ¸…ç†æŒ‡å®šURLå¯¹åº”çš„ç¼“å­˜
+      clearSingleFileCache(url, container, isSync);
+      return;
+    }
+    let fileDir = `${context.filesDir}/lottie`; // åº”ç”¨ç§æœ‰æ–‡ä»¶ç›®å½•
+    let cacheDir = `${context.cacheDir}/lottie`; // ç³»ç»Ÿç¼“å­˜ç›®å½•
+
+    // æ‰§è¡Œæ¸…ç†æ“ä½œï¼ˆåŒæ­¥/å¼‚æ­¥æ¨¡å¼ï¼‰
+    rmdir(fileDir, isSync);
+    rmdir(cacheDir, isSync);
+  }
+
+  /**
+   * åˆ é™¤æŒ‡å®šèµ„æºæ–‡ä»¶
+   * @param {string} path - åŸºç¡€ç›®å½•è·¯å¾„
+   * @param {Object} assets - èµ„æºå¯¹è±¡ï¼ŒåŒ…å«idå’Œp(è·¯å¾„)å±æ€§
+   * @param {Array} filenames - æ–‡ä»¶åæ•°ç»„
+   * @param {boolean} isSync - æ˜¯å¦åŒæ­¥åˆ é™¤æ ‡å¿—
+   */
+  function rmAssetsDir(path, assets, filenames, isSync) {
+    // åˆ¤æ–­æ˜¯å¦ä¸ºHTTPèµ„æºï¼ˆé€šè¿‡æ£€æŸ¥è·¯å¾„æ˜¯å¦ä»¥httpå¼€å¤´ï¼‰
+    let isHttp = assets?.p?.startsWith('http');
+
+    if (isHttp) {
+      // æ„é€ ç›®æ ‡æ–‡ä»¶åï¼ˆassets.id + '.png'ï¼‰
+      const targetFilename = `${assets.id}.png`;
+      const fileIndex = filenames.indexOf(targetFilename);
+
+      // æ‰¾åˆ°åŒ¹é…æ–‡ä»¶æ—¶æ‰§è¡Œåˆ é™¤
+      if (fileIndex !== -1) {
+        if (isSync) {
+          unlinkSync(path + filenames[fileIndex]);
+        } else {
+          unlink(path + filenames[fileIndex]);
+        }
+      }
+    }
+  }
+
+  /**
+   * æ ¹æ®è·¯å¾„åˆ é™¤æ–‡ä»¶æˆ–ç›®å½•
+   * @param {string} path - åŸºç¡€ç›®å½•è·¯å¾„
+   * @param {string} filename - æ–‡ä»¶/ç›®å½•å
+   * @param {boolean} isSync - æ˜¯å¦åŒæ­¥æ“ä½œæ ‡å¿—
+   */
+  function rmDirByPath(path, filename, isSync) {
+    let dirPath = path + '/' + filename;
+    // åˆ¤æ–­æ˜¯å¦æ–‡ä»¶å¤¹
+    try {
+      let isDirectory = fs.statSync(dirPath).isDirectory();
+      if (isDirectory) {
+        rmdirSync(dirPath);
+      } else {
+        if (isSync) {
+          unlinkSync(dirPath);
+        } else {
+          unlink(dirPath);
+        }
+      }
+    } catch (err) {
+      LogUtil.error('Method rmDirByPath execute error: ' + JSON.stringify(err));
+    }
+  }
+
+  /**
+   *  åˆ é™¤ç›®å½•
+   * @param path - ç›®æ ‡æ ¹ç›®å½•è·¯å¾„
+   * @param isSync - æ˜¯å¦åŒæ­¥æ“ä½œæ ‡å¿—
+   * @param jsonObj - èµ„æºæè¿°å¯¹è±¡ï¼ˆå¯é€‰ï¼‰
+   */
+  function rmdir(path, isSync, jsonObj) {
+    let filenames = listFileSyncs(path)
+    if (jsonObj) {
+      for (let i = 0; i < jsonObj.assets.length; i++) {
+        rmAssetsDir(path, jsonObj.assets[i], filenames, isSync);
+      }
+    } else {
+      for (let i = 0; i < filenames.length; i++) {
+        rmDirByPath(path, filenames[i], isSync);
+      }
+    }
+  }
+
+  function bindContext2dToCoordinator(context2d) {
+  }
+
+  function unbindContext2dFromCoordinator(context2d) {
+  }
+
+  function setAttachedCanvasHasVisibleArea(context2d, hasArea) {
+  }
+
+  moduleOb.registerAnimation = registerAnimation;
+  moduleOb.loadAnimation = loadAnimation;
+  moduleOb.setSpeed = setSpeed;
+  moduleOb.setDirection = setDirection;
+  moduleOb.play = play;
+  moduleOb.pause = pause;
+  moduleOb.stop = stop;
+  moduleOb.togglePause = togglePause;
+  moduleOb.searchAnimations = searchAnimations;
+  moduleOb.resize = resize;
+  moduleOb.clearFileCache = clearFileCache;
+  moduleOb.clearFileCacheSync = clearFileCacheSync;
+  // moduleOb.start = start;
+  moduleOb.goToAndStop = goToAndStop;
+  moduleOb.goToAndPlay = goToAndPlay;
+  moduleOb.destroy = destroy;
+  moduleOb.freeze = freeze;
+  moduleOb.unfreeze = unfreeze;
+  moduleOb.setVolume = setVolume;
+  moduleOb.mute = mute;
+  moduleOb.unmute = unmute;
+  moduleOb.getRegisteredAnimations = getRegisteredAnimations;
+  moduleOb.setPackageName = setPackageName;
+  moduleOb.setContentMode = setContentMode;
+  moduleOb.setFrameRate = setFrameRate;
+  moduleOb.bindContext2dToCoordinator = bindContext2dToCoordinator;
+  moduleOb.unbindContext2dFromCoordinator = unbindContext2dFromCoordinator;
+  moduleOb.setAttachedCanvasHasVisibleArea = setAttachedCanvasHasVisibleArea;
+  return moduleOb;
+}());
+
+export default animationManagerV12;
+ÔrF™º@ohos.graphics.displaySync®@ohos.animator­@ohos.file.fs°../utils/LogUtil¬../utils/bez¾../utils/helpers/html_elements±../utils/DataUtil¯./AnimationItem±../utils/FileUtilÔrG—ªassertions¨external¢id¤meta±moduleSideEffectsªresolvedByµsyntheticNamedExportsAÃÙ‹ hvigor_ignore_C:_workspace_env_devecostudio_5.0_devEcoStudio_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.graphics.displaySync.d.tsAÃªoh-resolveÂGAÃÙ hvigor_ignore_C:_workspace_env_devecostudio_5.0_devEcoStudio_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.animator.d.tsAÃªoh-resolveÂGAÃÙ~ hvigor_ignore_C:_workspace_env_devecostudio_5.0_devEcoStudio_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.file.fs.d.tsAÃªoh-resolveÂGAÂÙC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\LogUtil.jsAÃªoh-resolveÂGAÂÙŒC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\bez.jsAÃªoh-resolveÂGAÂÙC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\helpers\html_elements.jsAÃªoh-resolveÂGAÂÙ‘C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\DataUtil.jsAÃªoh-resolveÂGAÂÙšC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\animation\AnimationItem.jsAÃªoh-resolveÂGAÂÙ‘C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\FileUtil.jsAÃªoh-resolveÂ‘ÔrH’§missing¦pluginÃ¦genAbcÂÔ  ÔrI”²dynamicImportCache¹exportAllDeclarationCache»exportNamedDeclarationCache«importCache™ÔrJ•¤type¥start£endªspecifiers¦source±ImportDeclaration 7‘ÔrK”¤type¥start£end¥local¶ImportDefaultSpecifierÔrL”¤type¥start£end¤nameªIdentifier©createTagÔrM•¤type¥start£end¥value£raw§Literal6¾../utils/helpers/html_elementsÙ '../utils/helpers/html_elements'J±ImportDeclaration8Ìd‘K¶ImportDefaultSpecifier?ÌLLªIdentifier?ÌL­AnimationItemM§LiteralÌRÌc¯./AnimationItem±'./AnimationItem'J±ImportDeclarationÌeÌ™‘K¶ImportDefaultSpecifierÌlÌwLªIdentifierÌlÌw«displaySyncM§LiteralÌ}Ì™º@ohos.graphics.displaySync¼'@ohos.graphics.displaySync'J±ImportDeclarationÌšÌÀ‘K¶ImportDefaultSpecifierÌ¡Ì©LªIdentifierÌ¡Ì©¨animatorM§LiteralÌ¯Ì¿®@ohos.animator°'@ohos.animator'J±ImportDeclarationÌÁÌà‘K¶ImportDefaultSpecifierÌÈÌÊLªIdentifierÌÈÌÊ¢fsM§LiteralÌĞÌß­@ohos.file.fs¯'@ohos.file.fs'J±ImportDeclarationÌáÍ ‘K¶ImportDefaultSpecifierÌèÌëLªIdentifierÌèÌë£bezM§LiteralÌñÌÿ¬../utils/bez®'../utils/bez'J±ImportDeclarationÍÍ+‘ÔrN•¤type¥start£end¨imported¥local¯ImportSpecifierÍ
+ÍLªIdentifierÍ
+Í§LogUtilLªIdentifierÍ
+Í§LogUtilM§LiteralÍÍ+°../utils/LogUtil²'../utils/LogUtil'J±ImportDeclarationÍ,Ív’N¯ImportSpecifierÍ5ÍILªIdentifierÍ5ÍI´isExistNetworkAssetsLªIdentifierÍ5ÍI´isExistNetworkAssetsN¯ImportSpecifierÍKÍZLªIdentifierÍKÍZ¯resolveImageDirLªIdentifierÍKÍZ¯resolveImageDirM§LiteralÍbÍu±../utils/DataUtil³'../utils/DataUtil'J±ImportDeclarationÍwÍÇ”N¯ImportSpecifierÍ€ÍŠLªIdentifierÍ€ÍŠªunlinkSyncLªIdentifierÍ€ÍŠªunlinkSyncN¯ImportSpecifierÍŒÍ’LªIdentifierÍŒÍ’¦unlinkLªIdentifierÍŒÍ’¦unlinkN¯ImportSpecifierÍ”ÍLªIdentifierÍ”Í©rmdirSyncLªIdentifierÍ”Í©rmdirSyncN¯ImportSpecifierÍŸÍ¬LªIdentifierÍŸÍ¬­listFileSyncsLªIdentifierÍŸÍ¬­listFileSyncsM§LiteralÍ´ÍÇ±../utils/FileUtil³'../utils/FileUtil'

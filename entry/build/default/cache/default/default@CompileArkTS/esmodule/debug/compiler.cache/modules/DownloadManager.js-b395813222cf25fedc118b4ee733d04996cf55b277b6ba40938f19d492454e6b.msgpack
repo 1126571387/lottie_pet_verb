@@ -1,0 +1,828 @@
+Ôr@Ÿªassertions¤code´customTransformCache¬dependencies¢id¤meta±moduleSideEffects¬originalCode±originalSourcemap«resolvedIds®sourcemapChainµsyntheticNamedExportsµtransformDependencies®transformFiles¨cacheAstÔrAÚ&^/**
+ * MIT License
+ *
+ * Copyright (C) 2024 Huawei Device Co., Ltd.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+import {
+  decompressAndReadJson,
+  readJson,
+  handleAssets,
+  handleZipAssets,
+  isCacheExist,
+  combineArrayBuffers,
+  createImageFilesDir,
+  isJsonFile,
+  isCompressdFile,
+  isExistNetworkAssets
+} from './DataUtil';
+import http from '@ohos.net.http';
+import {LogUtil} from '../utils/LogUtil';
+import { writeFileSync, unlinkSync } from './FileUtil';
+
+const downloadManager = (function () {
+  const downloadUri = new Map();
+  const TIMEOUT = 60000;
+  /**
+   * åŠ è½½ç½‘ç»œåŠ¨ç”»èµ„æº
+   *
+   * @param uri - åŠ¨ç”»èµ„æºçš„ç½‘ç»œåœ°å€
+   * @param onComplete - åŠ è½½å®Œæˆæ—¶çš„å›è°ƒå‡½æ•°
+   * @param onError - åŠ è½½å¤±è´¥æ—¶çš„å›è°ƒå‡½æ•°
+   * @param resultDir - ç»“æœç›®å½•ä¿¡æ¯
+   * @param cacheFlag - æ˜¯å¦ä½¿ç”¨ç¼“å­˜æ ‡å¿—
+   */
+  function loadNetworkAnimations(uri, onComplete, onError, resultDir, cacheFlag) {
+    const isDownloading = downloadUri.has(uri);
+
+    if (isDownloading) {
+      waitForCacheReady(uri, onComplete, onError, resultDir, cacheFlag);
+    } else {
+      startNetworkDownload(uri, onComplete, onError, resultDir, cacheFlag);
+    }
+  };
+
+  function waitForCacheReady(uri, onComplete, onError, resultDir, cacheFlag) {
+    let tasks = setInterval(() => {
+      const existResult = isCacheExist(uri, resultDir.route);
+      if (!existResult?.isExist) {
+        return;
+      }
+      clearInterval(tasks);
+      tasks = null;
+
+      const repeatData = readJson(uri, resultDir.route);
+      const newData = isJsonFile(uri) ? repeatData : handleZipAssets(repeatData, resultDir.route);
+      onComplete(newData, false);
+    }, 100);
+
+    // è¶…æ—¶ä¿æŠ¤ï¼ˆ60ç§’ï¼‰
+    setTimeout(() => {
+      if (tasks) {
+        clearInterval(tasks);
+        tasks = null;
+        LogUtil.warn(`loadNetworkAnimations ç¼“å­˜ç­‰å¾…è¶…æ—¶ [${uri}]`);
+        onError?.('ç¼“å­˜ç­‰å¾…è¶…æ—¶');
+      }
+    }, 60000);
+  };
+
+  function startNetworkDownload(uri, onComplete, onError, resultDir, cacheFlag) {
+    downloadUri.set(uri, true);
+
+    const httpRequest = http.createHttp();
+    const fileData = [];
+
+    httpRequest.on('dataReceive', (data) => {
+      fileData.push(data);
+    });
+
+    const promise = httpRequest.requestInStream(uri, {
+      method: http.RequestMethod.GET,
+      expectDataType: http.HttpDataType.ARRAY_BUFFER,
+      connectTimeout: TIMEOUT,
+      readTimeout: TIMEOUT,
+    });
+
+    promise
+      .then((responseCode) => {
+        if (responseCode === 200 || responseCode === 206 || responseCode === 204) {
+          const resBuf = combineArrayBuffers(fileData);
+          // ç›´æ¥ä¸‹è½½åˆ°å·²åˆ›å»ºå¥½çš„ç›®æ ‡ç›®å½•ï¼Œä¾¿äºåç»­è§£å‹ä¸ç¼“å­˜æ¸…ç†éƒ½åœ¨åŒä¸€ç›®å½•å®Œæˆ
+          const filePath = `${resultDir.route}/${resultDir.dataName}`;
+          writeFileSync(filePath, resBuf);
+          loadSuccess(uri, resultDir, onComplete, onError);
+        } else {
+          loadFail(uri, resultDir, onComplete, onError, cacheFlag);
+        }
+      })
+      .catch((error) => {
+        LogUtil.error(`loadNetworkAnimations å¤±è´¥ [${uri}]:`, error);
+        loadFail(uri, resultDir, onComplete, onError, cacheFlag);
+      })
+      .finally(() => {
+        downloadUri.delete(uri);
+        httpRequest.off('dataReceive');
+        httpRequest.destroy();
+      });
+  };
+
+  /**
+   * æˆåŠŸåŠ è½½åŠ¨ç”»èµ„æºåçš„å¤„ç†é€»è¾‘
+   *
+   * @param uri - åŠ¨ç”»èµ„æºçš„ç½‘ç»œåœ°å€
+   * @param resultDir - ç»“æœç›®å½•ä¿¡æ¯
+   * @param onComplete - åŠ è½½å®Œæˆæ—¶çš„å›è°ƒå‡½æ•°
+   */
+  function loadSuccess(uri, resultDir, onComplete, onError) {
+    if (isJsonFile(uri)) {
+      // æ–‡ä»¶å·²ç›´æ¥ä¸‹è½½åˆ° resultDir.routeï¼Œæ— éœ€å†ä» cacheDir è¿ç§»
+      let lottieData = readJson(uri, resultDir.route);
+      if (lottieData?.assets?.length && isExistNetworkAssets(lottieData?.assets)) {
+        downLoadImg(uri, lottieData, onComplete);
+      } else {
+        // è¯»å–æˆåŠŸä»Mapä¸­ç§»é™¤æ¡ç›®
+        // uriæ–¹å¼æ— å›¾ç‰‡çš„jsonç½‘ç»œèµ„æº
+        downloadUri.delete(uri);
+        onComplete(lottieData, true);
+      }
+    } else if (isCompressdFile(uri)) {
+      // å‹ç¼©åŒ…å·²ç›´æ¥ä¸‹è½½åˆ° resultDir.routeï¼ŒåŸåœ°è§£å‹ï¼Œè§£å‹å®Œæˆååˆ é™¤å‹ç¼©åŒ…ï¼Œ
+      // ä¿è¯è¯¥åŠ¨ç”»åœ¨æ²™ç®±å†…çš„æ‰€æœ‰èµ„æºéƒ½é›†ä¸­åœ¨ resultDir.route ä¸‹ï¼Œæ¸…ç†ç¼“å­˜æ—¶å¯ä¸€å¹¶æ¸…é™¤
+      let zipPath = `${resultDir.route}/${resultDir.dataName}`;
+      decompressAndReadJson(uri, resultDir.route, resultDir.route).then((result) => {
+        unlinkSync(zipPath);
+        if (result?.assets?.length && isExistNetworkAssets(result?.assets)) {
+          downLoadImg(uri, result, onComplete);
+        } else {
+          // è¯»å–æˆåŠŸä»Mapä¸­ç§»é™¤æ¡ç›®
+          // uriæ–¹å¼æ— å›¾ç‰‡çš„jsonç½‘ç»œèµ„æº
+          downloadUri.delete(uri);
+          onComplete(result, true);
+        }
+      }).catch((errData) => {
+        // è§£å‹å¤±è´¥ï¼Œä»Mapä¸­ç§»é™¤æ¡ç›®
+        downloadUri.delete(uri);
+        try {
+          unlinkSync(zipPath);
+        } catch (e) {
+          LogUtil.warn(`Failed to remove zip file: ${JSON.stringify(e)}`);
+        }
+        if (onError) {
+          onError('error', errData);
+        } else {
+          LogUtil.error(`decompress failed: ${JSON.stringify(errData)}`);
+        }
+      });
+    }
+  };
+
+  /**
+   *
+   * @param uri - åŠ¨ç”»å›¾ç‰‡çš„ç½‘ç»œåœ°å€
+   * @param lottieData - åŠ¨ç”»èµ„æºæ•°æ®
+   * @param onComplete - åŠ è½½å®Œæˆæ—¶çš„å›è°ƒå‡½æ•°
+   */
+  function downLoadImg(uri, lottieData, onComplete) {
+    loadNetworkImages(lottieData, uri).then((results) => {
+      // ä¸‹è½½æˆåŠŸåŠ è½½ç½‘ç»œ
+      let newJsonData = handleAssets(lottieData, uri);
+      downloadUri.delete(uri);
+      onComplete(newJsonData, true);
+    })
+      .catch((err) => {
+        let filesJsonData = handleAssets(lottieData, uri);
+        downloadUri.delete(uri);
+        onComplete(filesJsonData, false);
+      });
+  };
+
+  /**
+   * å¤„ç†åŠ¨ç”»èµ„æºåŠ è½½å¤±è´¥æ—¶çš„é€»è¾‘
+   *
+   * @param uri - åŠ¨ç”»èµ„æºçš„ç½‘ç»œåœ°å€
+   * @param resultDir - ç»“æœç›®å½•ä¿¡æ¯
+   * @param onComplete - åŠ è½½å®Œæˆæ—¶çš„å›è°ƒå‡½æ•°
+   * @param onError - é”™è¯¯å›è°ƒå‡½æ•°
+   * @param err - é”™è¯¯å¯¹è±¡
+   * @param cacheFlag - æ˜¯å¦ä½¿ç”¨ç¼“å­˜æ ‡å¿—
+   */
+  function loadFail(uri, resultDir, onComplete, onError, cacheFlag) {
+    // å¤„ç†ç½‘ç»œå¼‚å¸¸åŠ è½½ç¼“å­˜
+    let existResult = isCacheExist(uri, resultDir.route);
+    if (existResult?.isExist && cacheFlag) {
+      downloadUri.delete(uri);
+      let cacheData = readJson(uri, resultDir.route);
+      let newData = isJsonFile(uri) ? cacheData : handleZipAssets(cacheData, resultDir.route);
+      onComplete(newData, false);
+    } else {
+      // ç¼“å­˜æ— èµ„æºï¼Œç»™ç”¨æˆ·è¿”å›åŠ è½½å¼‚å¸¸
+      downloadUri.delete(uri);
+      onError('error', 'download fail');
+    }
+  };
+
+  /**
+   * ä¸‹è½½å¹¶ä¿å­˜ Lottie åŠ¨ç”»ä¸­çš„ç½‘ç»œå›¾ç‰‡èµ„æº
+   *
+   * @param lottieData - åŒ…å«åŠ¨ç”»å›¾ç‰‡èµ„æºçš„å¯¹è±¡
+   * @param {string} [uriOrPath] - åŠ¨ç”»çš„ path æˆ– uriï¼Œç”¨äºæ´¾ç”Ÿç‹¬ç«‹çš„å›¾ç‰‡å­˜æ”¾ç›®å½•
+   * @returns è¿”å›ä¸€ä¸ª Promiseï¼Œè¡¨ç¤ºæ‰€æœ‰ä¸‹è½½ä»»åŠ¡çš„çŠ¶æ€
+   */
+  function loadNetworkImages(lottieData, uriOrPath) {
+    let imgRouterFilesDir = createImageFilesDir(uriOrPath);
+    let downloadTasks = [];
+    let imgData = [];
+    lottieData?.assets?.forEach((item, index) => {
+      if (item.id && item.p && item.p.startsWith('http')) {
+        let httpRequest = http.createHttp();
+        let jsonData = [];
+        httpRequest.on('dataReceive', (data) => {
+          jsonData.push(data);
+          jsonData.length === 1 ? imgData.push({ AssetItem: item, fileData: jsonData }) : undefined;
+        });
+        let promise = httpRequest.requestInStream(item.p, {
+          method: http.RequestMethod.GET,
+          expectDataType: http.HttpDataType.ARRAY_BUFFER,
+          connectTimeout: TIMEOUT,
+          readTimeout: TIMEOUT,
+        }).finally(() => {
+          httpRequest.off('dataReceive');
+          httpRequest.destroy();
+        });
+        downloadTasks.push(promise);
+      }
+    });
+
+    return Promise.all(downloadTasks)
+      .then((results) => {
+        results?.forEach((item, index) => {
+          let resBuf = combineArrayBuffers(imgData[index].fileData);
+          let filePath = `${imgRouterFilesDir}/${imgData[index].AssetItem.id}.png`;
+          writeFileSync(filePath, resBuf);
+        });
+        LogUtil.error(`All download tasks completed success: ${JSON.stringify(results)}`);
+      })
+      .catch((error) => {
+        if (error && error.message) {
+          LogUtil.error(`An error occurred during download: ${JSON.stringify(error)}`);
+        }
+      });
+  };
+
+  return {
+    loadNetworkAnimation:loadNetworkAnimations,
+    loadNetworkImage:loadNetworkImages,
+  };
+}());
+
+export default downloadManager;Â”Ù‘C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\DataUtil.jsÙ hvigor_ignore_C:_workspace_env_devecostudio_5.0_devEcoStudio_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.net.http.d.tsÙC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\LogUtil.jsÙ‘C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\FileUtil.jsÙ˜C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\DownloadManager.jsÔrB˜±isLocalDependency¯isNodeEntryFile§pkgPath§pkgNameªpkgVersion±belongProjectPath±dependencyPkgInfo¨commonjsÂÂÙsC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie¬@ohos/lottie¦2.0.38Ù6C:\workspace\project\HarmonyOS_Project\lottie_pet_verbÔrC’§pkgNameªpkgVersion¬@ohos/lottie¦2.0.38ÔrD’°hasDefaultExportªisCommonJSÃÂÃÚ&^/**
+ * MIT License
+ *
+ * Copyright (C) 2024 Huawei Device Co., Ltd.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+import {
+  decompressAndReadJson,
+  readJson,
+  handleAssets,
+  handleZipAssets,
+  isCacheExist,
+  combineArrayBuffers,
+  createImageFilesDir,
+  isJsonFile,
+  isCompressdFile,
+  isExistNetworkAssets
+} from './DataUtil';
+import http from '@ohos.net.http';
+import {LogUtil} from '../utils/LogUtil';
+import { writeFileSync, unlinkSync } from './FileUtil';
+
+const downloadManager = (function () {
+  const downloadUri = new Map();
+  const TIMEOUT = 60000;
+  /**
+   * åŠ è½½ç½‘ç»œåŠ¨ç”»èµ„æº
+   *
+   * @param uri - åŠ¨ç”»èµ„æºçš„ç½‘ç»œåœ°å€
+   * @param onComplete - åŠ è½½å®Œæˆæ—¶çš„å›è°ƒå‡½æ•°
+   * @param onError - åŠ è½½å¤±è´¥æ—¶çš„å›è°ƒå‡½æ•°
+   * @param resultDir - ç»“æœç›®å½•ä¿¡æ¯
+   * @param cacheFlag - æ˜¯å¦ä½¿ç”¨ç¼“å­˜æ ‡å¿—
+   */
+  function loadNetworkAnimations(uri, onComplete, onError, resultDir, cacheFlag) {
+    const isDownloading = downloadUri.has(uri);
+
+    if (isDownloading) {
+      waitForCacheReady(uri, onComplete, onError, resultDir, cacheFlag);
+    } else {
+      startNetworkDownload(uri, onComplete, onError, resultDir, cacheFlag);
+    }
+  };
+
+  function waitForCacheReady(uri, onComplete, onError, resultDir, cacheFlag) {
+    let tasks = setInterval(() => {
+      const existResult = isCacheExist(uri, resultDir.route);
+      if (!existResult?.isExist) {
+        return;
+      }
+      clearInterval(tasks);
+      tasks = null;
+
+      const repeatData = readJson(uri, resultDir.route);
+      const newData = isJsonFile(uri) ? repeatData : handleZipAssets(repeatData, resultDir.route);
+      onComplete(newData, false);
+    }, 100);
+
+    // è¶…æ—¶ä¿æŠ¤ï¼ˆ60ç§’ï¼‰
+    setTimeout(() => {
+      if (tasks) {
+        clearInterval(tasks);
+        tasks = null;
+        LogUtil.warn(`loadNetworkAnimations ç¼“å­˜ç­‰å¾…è¶…æ—¶ [${uri}]`);
+        onError?.('ç¼“å­˜ç­‰å¾…è¶…æ—¶');
+      }
+    }, 60000);
+  };
+
+  function startNetworkDownload(uri, onComplete, onError, resultDir, cacheFlag) {
+    downloadUri.set(uri, true);
+
+    const httpRequest = http.createHttp();
+    const fileData = [];
+
+    httpRequest.on('dataReceive', (data) => {
+      fileData.push(data);
+    });
+
+    const promise = httpRequest.requestInStream(uri, {
+      method: http.RequestMethod.GET,
+      expectDataType: http.HttpDataType.ARRAY_BUFFER,
+      connectTimeout: TIMEOUT,
+      readTimeout: TIMEOUT,
+    });
+
+    promise
+      .then((responseCode) => {
+        if (responseCode === 200 || responseCode === 206 || responseCode === 204) {
+          const resBuf = combineArrayBuffers(fileData);
+          // ç›´æ¥ä¸‹è½½åˆ°å·²åˆ›å»ºå¥½çš„ç›®æ ‡ç›®å½•ï¼Œä¾¿äºåç»­è§£å‹ä¸ç¼“å­˜æ¸…ç†éƒ½åœ¨åŒä¸€ç›®å½•å®Œæˆ
+          const filePath = `${resultDir.route}/${resultDir.dataName}`;
+          writeFileSync(filePath, resBuf);
+          loadSuccess(uri, resultDir, onComplete, onError);
+        } else {
+          loadFail(uri, resultDir, onComplete, onError, cacheFlag);
+        }
+      })
+      .catch((error) => {
+        LogUtil.error(`loadNetworkAnimations å¤±è´¥ [${uri}]:`, error);
+        loadFail(uri, resultDir, onComplete, onError, cacheFlag);
+      })
+      .finally(() => {
+        downloadUri.delete(uri);
+        httpRequest.off('dataReceive');
+        httpRequest.destroy();
+      });
+  };
+
+  /**
+   * æˆåŠŸåŠ è½½åŠ¨ç”»èµ„æºåçš„å¤„ç†é€»è¾‘
+   *
+   * @param uri - åŠ¨ç”»èµ„æºçš„ç½‘ç»œåœ°å€
+   * @param resultDir - ç»“æœç›®å½•ä¿¡æ¯
+   * @param onComplete - åŠ è½½å®Œæˆæ—¶çš„å›è°ƒå‡½æ•°
+   */
+  function loadSuccess(uri, resultDir, onComplete, onError) {
+    if (isJsonFile(uri)) {
+      // æ–‡ä»¶å·²ç›´æ¥ä¸‹è½½åˆ° resultDir.routeï¼Œæ— éœ€å†ä» cacheDir è¿ç§»
+      let lottieData = readJson(uri, resultDir.route);
+      if (lottieData?.assets?.length && isExistNetworkAssets(lottieData?.assets)) {
+        downLoadImg(uri, lottieData, onComplete);
+      } else {
+        // è¯»å–æˆåŠŸä»Mapä¸­ç§»é™¤æ¡ç›®
+        // uriæ–¹å¼æ— å›¾ç‰‡çš„jsonç½‘ç»œèµ„æº
+        downloadUri.delete(uri);
+        onComplete(lottieData, true);
+      }
+    } else if (isCompressdFile(uri)) {
+      // å‹ç¼©åŒ…å·²ç›´æ¥ä¸‹è½½åˆ° resultDir.routeï¼ŒåŸåœ°è§£å‹ï¼Œè§£å‹å®Œæˆååˆ é™¤å‹ç¼©åŒ…ï¼Œ
+      // ä¿è¯è¯¥åŠ¨ç”»åœ¨æ²™ç®±å†…çš„æ‰€æœ‰èµ„æºéƒ½é›†ä¸­åœ¨ resultDir.route ä¸‹ï¼Œæ¸…ç†ç¼“å­˜æ—¶å¯ä¸€å¹¶æ¸…é™¤
+      let zipPath = `${resultDir.route}/${resultDir.dataName}`;
+      decompressAndReadJson(uri, resultDir.route, resultDir.route).then((result) => {
+        unlinkSync(zipPath);
+        if (result?.assets?.length && isExistNetworkAssets(result?.assets)) {
+          downLoadImg(uri, result, onComplete);
+        } else {
+          // è¯»å–æˆåŠŸä»Mapä¸­ç§»é™¤æ¡ç›®
+          // uriæ–¹å¼æ— å›¾ç‰‡çš„jsonç½‘ç»œèµ„æº
+          downloadUri.delete(uri);
+          onComplete(result, true);
+        }
+      }).catch((errData) => {
+        // è§£å‹å¤±è´¥ï¼Œä»Mapä¸­ç§»é™¤æ¡ç›®
+        downloadUri.delete(uri);
+        try {
+          unlinkSync(zipPath);
+        } catch (e) {
+          LogUtil.warn(`Failed to remove zip file: ${JSON.stringify(e)}`);
+        }
+        if (onError) {
+          onError('error', errData);
+        } else {
+          LogUtil.error(`decompress failed: ${JSON.stringify(errData)}`);
+        }
+      });
+    }
+  };
+
+  /**
+   *
+   * @param uri - åŠ¨ç”»å›¾ç‰‡çš„ç½‘ç»œåœ°å€
+   * @param lottieData - åŠ¨ç”»èµ„æºæ•°æ®
+   * @param onComplete - åŠ è½½å®Œæˆæ—¶çš„å›è°ƒå‡½æ•°
+   */
+  function downLoadImg(uri, lottieData, onComplete) {
+    loadNetworkImages(lottieData, uri).then((results) => {
+      // ä¸‹è½½æˆåŠŸåŠ è½½ç½‘ç»œ
+      let newJsonData = handleAssets(lottieData, uri);
+      downloadUri.delete(uri);
+      onComplete(newJsonData, true);
+    })
+      .catch((err) => {
+        let filesJsonData = handleAssets(lottieData, uri);
+        downloadUri.delete(uri);
+        onComplete(filesJsonData, false);
+      });
+  };
+
+  /**
+   * å¤„ç†åŠ¨ç”»èµ„æºåŠ è½½å¤±è´¥æ—¶çš„é€»è¾‘
+   *
+   * @param uri - åŠ¨ç”»èµ„æºçš„ç½‘ç»œåœ°å€
+   * @param resultDir - ç»“æœç›®å½•ä¿¡æ¯
+   * @param onComplete - åŠ è½½å®Œæˆæ—¶çš„å›è°ƒå‡½æ•°
+   * @param onError - é”™è¯¯å›è°ƒå‡½æ•°
+   * @param err - é”™è¯¯å¯¹è±¡
+   * @param cacheFlag - æ˜¯å¦ä½¿ç”¨ç¼“å­˜æ ‡å¿—
+   */
+  function loadFail(uri, resultDir, onComplete, onError, cacheFlag) {
+    // å¤„ç†ç½‘ç»œå¼‚å¸¸åŠ è½½ç¼“å­˜
+    let existResult = isCacheExist(uri, resultDir.route);
+    if (existResult?.isExist && cacheFlag) {
+      downloadUri.delete(uri);
+      let cacheData = readJson(uri, resultDir.route);
+      let newData = isJsonFile(uri) ? cacheData : handleZipAssets(cacheData, resultDir.route);
+      onComplete(newData, false);
+    } else {
+      // ç¼“å­˜æ— èµ„æºï¼Œç»™ç”¨æˆ·è¿”å›åŠ è½½å¼‚å¸¸
+      downloadUri.delete(uri);
+      onError('error', 'download fail');
+    }
+  };
+
+  /**
+   * ä¸‹è½½å¹¶ä¿å­˜ Lottie åŠ¨ç”»ä¸­çš„ç½‘ç»œå›¾ç‰‡èµ„æº
+   *
+   * @param lottieData - åŒ…å«åŠ¨ç”»å›¾ç‰‡èµ„æºçš„å¯¹è±¡
+   * @param {string} [uriOrPath] - åŠ¨ç”»çš„ path æˆ– uriï¼Œç”¨äºæ´¾ç”Ÿç‹¬ç«‹çš„å›¾ç‰‡å­˜æ”¾ç›®å½•
+   * @returns è¿”å›ä¸€ä¸ª Promiseï¼Œè¡¨ç¤ºæ‰€æœ‰ä¸‹è½½ä»»åŠ¡çš„çŠ¶æ€
+   */
+  function loadNetworkImages(lottieData, uriOrPath) {
+    let imgRouterFilesDir = createImageFilesDir(uriOrPath);
+    let downloadTasks = [];
+    let imgData = [];
+    lottieData?.assets?.forEach((item, index) => {
+      if (item.id && item.p && item.p.startsWith('http')) {
+        let httpRequest = http.createHttp();
+        let jsonData = [];
+        httpRequest.on('dataReceive', (data) => {
+          jsonData.push(data);
+          jsonData.length === 1 ? imgData.push({ AssetItem: item, fileData: jsonData }) : undefined;
+        });
+        let promise = httpRequest.requestInStream(item.p, {
+          method: http.RequestMethod.GET,
+          expectDataType: http.HttpDataType.ARRAY_BUFFER,
+          connectTimeout: TIMEOUT,
+          readTimeout: TIMEOUT,
+        }).finally(() => {
+          httpRequest.off('dataReceive');
+          httpRequest.destroy();
+        });
+        downloadTasks.push(promise);
+      }
+    });
+
+    return Promise.all(downloadTasks)
+      .then((results) => {
+        results?.forEach((item, index) => {
+          let resBuf = combineArrayBuffers(imgData[index].fileData);
+          let filePath = `${imgRouterFilesDir}/${imgData[index].AssetItem.id}.png`;
+          writeFileSync(filePath, resBuf);
+        });
+        LogUtil.error(`All download tasks completed success: ${JSON.stringify(results)}`);
+      })
+      .catch((error) => {
+        if (error && error.message) {
+          LogUtil.error(`An error occurred during download: ${JSON.stringify(error)}`);
+        }
+      });
+  };
+
+  return {
+    loadNetworkAnimation:loadNetworkAnimations,
+    loadNetworkImage:loadNetworkImages,
+  };
+}());
+
+export default downloadManager;ÔrE•§version¨mappings¥names§sources®sourcesContentÜ‘”    ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”  	 ‘”  
+ ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”    ‘”  ! ‘”  " ‘”  # ‘”  $ ‘”  % ‘”  & ‘”  ' ‘”  ( ‘”  ) ‘”  * ‘”  + ‘”  , ‘”  - ‘”  . ‘”  / ‘”  0 ‘”  1 ‘”  2 ‘”  3 ‘”  4 ‘”  5 ‘”  6 ‘”  7 ‘”  8 ‘”  9 ‘”  : ‘”  ; ‘”  < ‘”  = ‘”  > ‘”  ? ‘”  Ì@ ‘”  ÌA ‘”  ÌB ‘”  ÌC ‘”  ÌD ‘”  ÌE ‘”  ÌF ‘”  ÌG ‘”  ÌH ‘”  ÌI ‘”  ÌJ ‘”  ÌK ‘”  ÌL ‘”  ÌM ‘”  ÌN ‘”  ÌO ‘”  ÌP ‘”  ÌQ ‘”  ÌR ‘”  ÌS ‘”  ÌT ‘”  ÌU ‘”  ÌV ‘”  ÌW ‘”  ÌX ‘”  ÌY ‘”  ÌZ ‘”  Ì[ ‘”  Ì\ ‘”  Ì] ‘”  Ì^ ‘”  Ì_ ‘”  Ì` ‘”  Ìa ‘”  Ìb ‘”  Ìc ‘”  Ìd ‘”  Ìe ‘”  Ìf ‘”  Ìg ‘”  Ìh ‘”  Ìi ‘”  Ìj ‘”  Ìk ‘”  Ìl ‘”  Ìm ‘”  Ìn ‘”  Ìo ‘”  Ìp ‘”  Ìq ‘”  Ìr ‘”  Ìs ‘”  Ìt ‘”  Ìu ‘”  Ìv ‘”  Ìw ‘”  Ìx ‘”  Ìy ‘”  Ìz ‘”  Ì{ ‘”  Ì| ‘”  Ì} ‘”  Ì~ ‘”  Ì ‘”  Ì€ ‘”  Ì ‘”  Ì‚ ‘”  Ìƒ ‘”  Ì„ ‘”  Ì… ‘”  Ì† ‘”  Ì‡ ‘”  Ìˆ ‘”  Ì‰ ‘”  ÌŠ ‘”  Ì‹ ‘”  ÌŒ ‘”  Ì ‘”  Ì ‘”  Ì ‘”  Ì ‘”  Ì‘ ‘”  Ì’ ‘”  Ì“ ‘”  Ì” ‘”  Ì• ‘”  Ì– ‘”  Ì— ‘”  Ì˜ ‘”  Ì™ ‘”  Ìš ‘”  Ì› ‘”  Ìœ ‘”  Ì ‘”  Ì ‘”  ÌŸ ‘”  Ì  ‘”  Ì¡ ‘”  Ì¢ ‘”  Ì£ ‘”  Ì¤ ‘”  Ì¥ ‘”  Ì¦ ‘”  Ì§ ‘”  Ì¨ ‘”  Ì© ‘”  Ìª ‘”  Ì« ‘”  Ì¬ ‘”  Ì­ ‘”  Ì® ‘”  Ì¯ ‘”  Ì° ‘”  Ì± ‘”  Ì² ‘”  Ì³ ‘”  Ì´ ‘”  Ìµ ‘”  Ì¶ ‘”  Ì· ‘”  Ì¸ ‘”  Ì¹ ‘”  Ìº ‘”  Ì» ‘”  Ì¼ ‘”  Ì½ ‘”  Ì¾ ‘”  Ì¿ ‘”  ÌÀ ‘”  ÌÁ ‘”  ÌÂ ‘”  ÌÃ ‘”  ÌÄ ‘”  ÌÅ ‘”  ÌÆ ‘”  ÌÇ ‘”  ÌÈ ‘”  ÌÉ ‘”  ÌÊ ‘”  ÌË ‘”  ÌÌ ‘”  ÌÍ ‘”  ÌÎ ‘”  ÌÏ ‘”  ÌĞ ‘”  ÌÑ ‘”  ÌÒ ‘”  ÌÓ ‘”  ÌÔ ‘”  ÌÕ ‘”  ÌÖ ‘”  Ì× ‘”  ÌØ ‘”  ÌÙ ‘”  ÌÚ ‘”  ÌÛ ‘”  ÌÜ ‘”  Ìİ ‘”  ÌŞ ‘”  Ìß ‘”  Ìà ‘”  Ìá ‘”  Ìâ ‘”  Ìã ‘”  Ìä ‘”  Ìå ‘”  Ìæ ‘”  Ìç ‘”  Ìè ‘”  Ìé ‘”  Ìê ‘”  Ìë ‘”  Ìì ‘”  Ìí ‘”  Ìî ‘”  Ìï ‘”  Ìğ ‘”  Ìñ ‘”  Ìò ‘”  Ìó ‘”  Ìô ‘”  Ìõ ‘”  Ìö ‘”  Ì÷ ‘”  Ìø ‘”  Ìù ‘”  Ìú ‘”  Ìû ‘”  Ìü ‘”  Ìı ‘”  Ìş ‘”  Ìÿ ‘”  Í  ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í	 ‘”  Í
+ ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘Ù˜C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\DownloadManager.js‘Ú&^/**
+ * MIT License
+ *
+ * Copyright (C) 2024 Huawei Device Co., Ltd.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+import {
+  decompressAndReadJson,
+  readJson,
+  handleAssets,
+  handleZipAssets,
+  isCacheExist,
+  combineArrayBuffers,
+  createImageFilesDir,
+  isJsonFile,
+  isCompressdFile,
+  isExistNetworkAssets
+} from './DataUtil';
+import http from '@ohos.net.http';
+import {LogUtil} from '../utils/LogUtil';
+import { writeFileSync, unlinkSync } from './FileUtil';
+
+const downloadManager = (function () {
+  const downloadUri = new Map();
+  const TIMEOUT = 60000;
+  /**
+   * åŠ è½½ç½‘ç»œåŠ¨ç”»èµ„æº
+   *
+   * @param uri - åŠ¨ç”»èµ„æºçš„ç½‘ç»œåœ°å€
+   * @param onComplete - åŠ è½½å®Œæˆæ—¶çš„å›è°ƒå‡½æ•°
+   * @param onError - åŠ è½½å¤±è´¥æ—¶çš„å›è°ƒå‡½æ•°
+   * @param resultDir - ç»“æœç›®å½•ä¿¡æ¯
+   * @param cacheFlag - æ˜¯å¦ä½¿ç”¨ç¼“å­˜æ ‡å¿—
+   */
+  function loadNetworkAnimations(uri, onComplete, onError, resultDir, cacheFlag) {
+    const isDownloading = downloadUri.has(uri);
+
+    if (isDownloading) {
+      waitForCacheReady(uri, onComplete, onError, resultDir, cacheFlag);
+    } else {
+      startNetworkDownload(uri, onComplete, onError, resultDir, cacheFlag);
+    }
+  };
+
+  function waitForCacheReady(uri, onComplete, onError, resultDir, cacheFlag) {
+    let tasks = setInterval(() => {
+      const existResult = isCacheExist(uri, resultDir.route);
+      if (!existResult?.isExist) {
+        return;
+      }
+      clearInterval(tasks);
+      tasks = null;
+
+      const repeatData = readJson(uri, resultDir.route);
+      const newData = isJsonFile(uri) ? repeatData : handleZipAssets(repeatData, resultDir.route);
+      onComplete(newData, false);
+    }, 100);
+
+    // è¶…æ—¶ä¿æŠ¤ï¼ˆ60ç§’ï¼‰
+    setTimeout(() => {
+      if (tasks) {
+        clearInterval(tasks);
+        tasks = null;
+        LogUtil.warn(`loadNetworkAnimations ç¼“å­˜ç­‰å¾…è¶…æ—¶ [${uri}]`);
+        onError?.('ç¼“å­˜ç­‰å¾…è¶…æ—¶');
+      }
+    }, 60000);
+  };
+
+  function startNetworkDownload(uri, onComplete, onError, resultDir, cacheFlag) {
+    downloadUri.set(uri, true);
+
+    const httpRequest = http.createHttp();
+    const fileData = [];
+
+    httpRequest.on('dataReceive', (data) => {
+      fileData.push(data);
+    });
+
+    const promise = httpRequest.requestInStream(uri, {
+      method: http.RequestMethod.GET,
+      expectDataType: http.HttpDataType.ARRAY_BUFFER,
+      connectTimeout: TIMEOUT,
+      readTimeout: TIMEOUT,
+    });
+
+    promise
+      .then((responseCode) => {
+        if (responseCode === 200 || responseCode === 206 || responseCode === 204) {
+          const resBuf = combineArrayBuffers(fileData);
+          // ç›´æ¥ä¸‹è½½åˆ°å·²åˆ›å»ºå¥½çš„ç›®æ ‡ç›®å½•ï¼Œä¾¿äºåç»­è§£å‹ä¸ç¼“å­˜æ¸…ç†éƒ½åœ¨åŒä¸€ç›®å½•å®Œæˆ
+          const filePath = `${resultDir.route}/${resultDir.dataName}`;
+          writeFileSync(filePath, resBuf);
+          loadSuccess(uri, resultDir, onComplete, onError);
+        } else {
+          loadFail(uri, resultDir, onComplete, onError, cacheFlag);
+        }
+      })
+      .catch((error) => {
+        LogUtil.error(`loadNetworkAnimations å¤±è´¥ [${uri}]:`, error);
+        loadFail(uri, resultDir, onComplete, onError, cacheFlag);
+      })
+      .finally(() => {
+        downloadUri.delete(uri);
+        httpRequest.off('dataReceive');
+        httpRequest.destroy();
+      });
+  };
+
+  /**
+   * æˆåŠŸåŠ è½½åŠ¨ç”»èµ„æºåçš„å¤„ç†é€»è¾‘
+   *
+   * @param uri - åŠ¨ç”»èµ„æºçš„ç½‘ç»œåœ°å€
+   * @param resultDir - ç»“æœç›®å½•ä¿¡æ¯
+   * @param onComplete - åŠ è½½å®Œæˆæ—¶çš„å›è°ƒå‡½æ•°
+   */
+  function loadSuccess(uri, resultDir, onComplete, onError) {
+    if (isJsonFile(uri)) {
+      // æ–‡ä»¶å·²ç›´æ¥ä¸‹è½½åˆ° resultDir.routeï¼Œæ— éœ€å†ä» cacheDir è¿ç§»
+      let lottieData = readJson(uri, resultDir.route);
+      if (lottieData?.assets?.length && isExistNetworkAssets(lottieData?.assets)) {
+        downLoadImg(uri, lottieData, onComplete);
+      } else {
+        // è¯»å–æˆåŠŸä»Mapä¸­ç§»é™¤æ¡ç›®
+        // uriæ–¹å¼æ— å›¾ç‰‡çš„jsonç½‘ç»œèµ„æº
+        downloadUri.delete(uri);
+        onComplete(lottieData, true);
+      }
+    } else if (isCompressdFile(uri)) {
+      // å‹ç¼©åŒ…å·²ç›´æ¥ä¸‹è½½åˆ° resultDir.routeï¼ŒåŸåœ°è§£å‹ï¼Œè§£å‹å®Œæˆååˆ é™¤å‹ç¼©åŒ…ï¼Œ
+      // ä¿è¯è¯¥åŠ¨ç”»åœ¨æ²™ç®±å†…çš„æ‰€æœ‰èµ„æºéƒ½é›†ä¸­åœ¨ resultDir.route ä¸‹ï¼Œæ¸…ç†ç¼“å­˜æ—¶å¯ä¸€å¹¶æ¸…é™¤
+      let zipPath = `${resultDir.route}/${resultDir.dataName}`;
+      decompressAndReadJson(uri, resultDir.route, resultDir.route).then((result) => {
+        unlinkSync(zipPath);
+        if (result?.assets?.length && isExistNetworkAssets(result?.assets)) {
+          downLoadImg(uri, result, onComplete);
+        } else {
+          // è¯»å–æˆåŠŸä»Mapä¸­ç§»é™¤æ¡ç›®
+          // uriæ–¹å¼æ— å›¾ç‰‡çš„jsonç½‘ç»œèµ„æº
+          downloadUri.delete(uri);
+          onComplete(result, true);
+        }
+      }).catch((errData) => {
+        // è§£å‹å¤±è´¥ï¼Œä»Mapä¸­ç§»é™¤æ¡ç›®
+        downloadUri.delete(uri);
+        try {
+          unlinkSync(zipPath);
+        } catch (e) {
+          LogUtil.warn(`Failed to remove zip file: ${JSON.stringify(e)}`);
+        }
+        if (onError) {
+          onError('error', errData);
+        } else {
+          LogUtil.error(`decompress failed: ${JSON.stringify(errData)}`);
+        }
+      });
+    }
+  };
+
+  /**
+   *
+   * @param uri - åŠ¨ç”»å›¾ç‰‡çš„ç½‘ç»œåœ°å€
+   * @param lottieData - åŠ¨ç”»èµ„æºæ•°æ®
+   * @param onComplete - åŠ è½½å®Œæˆæ—¶çš„å›è°ƒå‡½æ•°
+   */
+  function downLoadImg(uri, lottieData, onComplete) {
+    loadNetworkImages(lottieData, uri).then((results) => {
+      // ä¸‹è½½æˆåŠŸåŠ è½½ç½‘ç»œ
+      let newJsonData = handleAssets(lottieData, uri);
+      downloadUri.delete(uri);
+      onComplete(newJsonData, true);
+    })
+      .catch((err) => {
+        let filesJsonData = handleAssets(lottieData, uri);
+        downloadUri.delete(uri);
+        onComplete(filesJsonData, false);
+      });
+  };
+
+  /**
+   * å¤„ç†åŠ¨ç”»èµ„æºåŠ è½½å¤±è´¥æ—¶çš„é€»è¾‘
+   *
+   * @param uri - åŠ¨ç”»èµ„æºçš„ç½‘ç»œåœ°å€
+   * @param resultDir - ç»“æœç›®å½•ä¿¡æ¯
+   * @param onComplete - åŠ è½½å®Œæˆæ—¶çš„å›è°ƒå‡½æ•°
+   * @param onError - é”™è¯¯å›è°ƒå‡½æ•°
+   * @param err - é”™è¯¯å¯¹è±¡
+   * @param cacheFlag - æ˜¯å¦ä½¿ç”¨ç¼“å­˜æ ‡å¿—
+   */
+  function loadFail(uri, resultDir, onComplete, onError, cacheFlag) {
+    // å¤„ç†ç½‘ç»œå¼‚å¸¸åŠ è½½ç¼“å­˜
+    let existResult = isCacheExist(uri, resultDir.route);
+    if (existResult?.isExist && cacheFlag) {
+      downloadUri.delete(uri);
+      let cacheData = readJson(uri, resultDir.route);
+      let newData = isJsonFile(uri) ? cacheData : handleZipAssets(cacheData, resultDir.route);
+      onComplete(newData, false);
+    } else {
+      // ç¼“å­˜æ— èµ„æºï¼Œç»™ç”¨æˆ·è¿”å›åŠ è½½å¼‚å¸¸
+      downloadUri.delete(uri);
+      onError('error', 'download fail');
+    }
+  };
+
+  /**
+   * ä¸‹è½½å¹¶ä¿å­˜ Lottie åŠ¨ç”»ä¸­çš„ç½‘ç»œå›¾ç‰‡èµ„æº
+   *
+   * @param lottieData - åŒ…å«åŠ¨ç”»å›¾ç‰‡èµ„æºçš„å¯¹è±¡
+   * @param {string} [uriOrPath] - åŠ¨ç”»çš„ path æˆ– uriï¼Œç”¨äºæ´¾ç”Ÿç‹¬ç«‹çš„å›¾ç‰‡å­˜æ”¾ç›®å½•
+   * @returns è¿”å›ä¸€ä¸ª Promiseï¼Œè¡¨ç¤ºæ‰€æœ‰ä¸‹è½½ä»»åŠ¡çš„çŠ¶æ€
+   */
+  function loadNetworkImages(lottieData, uriOrPath) {
+    let imgRouterFilesDir = createImageFilesDir(uriOrPath);
+    let downloadTasks = [];
+    let imgData = [];
+    lottieData?.assets?.forEach((item, index) => {
+      if (item.id && item.p && item.p.startsWith('http')) {
+        let httpRequest = http.createHttp();
+        let jsonData = [];
+        httpRequest.on('dataReceive', (data) => {
+          jsonData.push(data);
+          jsonData.length === 1 ? imgData.push({ AssetItem: item, fileData: jsonData }) : undefined;
+        });
+        let promise = httpRequest.requestInStream(item.p, {
+          method: http.RequestMethod.GET,
+          expectDataType: http.HttpDataType.ARRAY_BUFFER,
+          connectTimeout: TIMEOUT,
+          readTimeout: TIMEOUT,
+        }).finally(() => {
+          httpRequest.off('dataReceive');
+          httpRequest.destroy();
+        });
+        downloadTasks.push(promise);
+      }
+    });
+
+    return Promise.all(downloadTasks)
+      .then((results) => {
+        results?.forEach((item, index) => {
+          let resBuf = combineArrayBuffers(imgData[index].fileData);
+          let filePath = `${imgRouterFilesDir}/${imgData[index].AssetItem.id}.png`;
+          writeFileSync(filePath, resBuf);
+        });
+        LogUtil.error(`All download tasks completed success: ${JSON.stringify(results)}`);
+      })
+      .catch((error) => {
+        if (error && error.message) {
+          LogUtil.error(`An error occurred during download: ${JSON.stringify(error)}`);
+        }
+      });
+  };
+
+  return {
+    loadNetworkAnimation:loadNetworkAnimations,
+    loadNetworkImage:loadNetworkImages,
+  };
+}());
+
+export default downloadManager;ÔrF”®@ohos.net.httpª./DataUtil°../utils/LogUtilª./FileUtilÔrG—ªassertions¨external¢id¤meta±moduleSideEffectsªresolvedByµsyntheticNamedExportsAÃÙ hvigor_ignore_C:_workspace_env_devecostudio_5.0_devEcoStudio_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.net.http.d.tsAÃªoh-resolveÂGAÂÙ‘C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\DataUtil.jsAÃªoh-resolveÂGAÂÙC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\LogUtil.jsAÃªoh-resolveÂGAÂÙ‘C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\FileUtil.jsAÃªoh-resolveÂ‘ÔrH’§missing¦pluginÃ¦genAbcÂÔ  ÔrI”²dynamicImportCache¹exportAllDeclarationCache»exportNamedDeclarationCache«importCache”ÔrJ•¤type¥start£endªspecifiers¦source±ImportDeclarationÍ{ÍVšÔrK•¤type¥start£end¨imported¥local¯ImportSpecifierÍ†Í›ÔrL”¤type¥start£end¤nameªIdentifierÍ†Í›µdecompressAndReadJsonLªIdentifierÍ†Í›µdecompressAndReadJsonK¯ImportSpecifierÍŸÍ§LªIdentifierÍŸÍ§¨readJsonLªIdentifierÍŸÍ§¨readJsonK¯ImportSpecifierÍ«Í·LªIdentifierÍ«Í·¬handleAssetsLªIdentifierÍ«Í·¬handleAssetsK¯ImportSpecifierÍ»ÍÊLªIdentifierÍ»ÍÊ¯handleZipAssetsLªIdentifierÍ»ÍÊ¯handleZipAssetsK¯ImportSpecifierÍÎÍÚLªIdentifierÍÎÍÚ¬isCacheExistLªIdentifierÍÎÍÚ¬isCacheExistK¯ImportSpecifierÍŞÍñLªIdentifierÍŞÍñ³combineArrayBuffersLªIdentifierÍŞÍñ³combineArrayBuffersK¯ImportSpecifierÍõÍLªIdentifierÍõÍ³createImageFilesDirLªIdentifierÍõÍ³createImageFilesDirK¯ImportSpecifierÍÍLªIdentifierÍÍªisJsonFileLªIdentifierÍÍªisJsonFileK¯ImportSpecifierÍÍ)LªIdentifierÍÍ)¯isCompressdFileLªIdentifierÍÍ)¯isCompressdFileK¯ImportSpecifierÍ-ÍALªIdentifierÍ-ÍA´isExistNetworkAssetsLªIdentifierÍ-ÍA´isExistNetworkAssetsÔrM•¤type¥start£end¥value£raw§LiteralÍIÍUª./DataUtil¬'./DataUtil'J±ImportDeclarationÍWÍy‘ÔrN”¤type¥start£end¥local¶ImportDefaultSpecifierÍ^ÍbLªIdentifierÍ^Íb¤httpM§LiteralÍhÍx®@ohos.net.http°'@ohos.net.http'J±ImportDeclarationÍzÍ£‘K¯ImportSpecifierÍ‚Í‰LªIdentifierÍ‚Í‰§LogUtilLªIdentifierÍ‚Í‰§LogUtilM§LiteralÍÍ¢°../utils/LogUtil²'../utils/LogUtil'J±ImportDeclarationÍ¤ÍÛ’K¯ImportSpecifierÍ­ÍºLªIdentifierÍ­Íº­writeFileSyncLªIdentifierÍ­Íº­writeFileSyncK¯ImportSpecifierÍ¼ÍÆLªIdentifierÍ¼ÍÆªunlinkSyncLªIdentifierÍ¼ÍÆªunlinkSyncM§LiteralÍÎÍÚª./FileUtil¬'./FileUtil'

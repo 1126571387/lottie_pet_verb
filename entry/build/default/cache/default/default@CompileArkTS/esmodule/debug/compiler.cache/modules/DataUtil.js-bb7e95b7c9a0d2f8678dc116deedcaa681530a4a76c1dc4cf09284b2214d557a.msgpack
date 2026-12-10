@@ -1,0 +1,1317 @@
+Ôr@Ÿªassertions¤code´customTransformCache¬dependencies¢id¤meta±moduleSideEffects¬originalCode±originalSourcemap«resolvedIds®sourcemapChainµsyntheticNamedExportsµtransformDependencies®transformFiles¨cacheAstÔrAÚ9G/*
+ * Copyright (C) 2025 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the 'License');
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an 'AS IS' BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+import fs from '@ohos.file.fs';
+import util from '@ohos.util';
+import zlib from '@ohos.zlib';
+import { moveFileSync, mkdirSync, listFileSync, readFileSync, isSandboxFileExist } from './FileUtil';
+import {LogUtil} from './LogUtil';
+
+/**
+ * è¿‡æ»¤å¹¶è¿”å›æŒ‡å®šç›®å½•ä¸‹çš„ JSON æ–‡ä»¶
+ *
+ * @param way - è¦æ‰«æçš„ç›®å½•è·¯å¾„
+ * @param isDotLottiePath - æ˜¯å¦ä¸º .lottie æ–‡ä»¶è·¯å¾„çš„æ ‡å¿—
+ * @returns è¿”å›æ‰¾åˆ°çš„ JSON æ–‡ä»¶åï¼Œå¦‚æœæ²¡æœ‰æ‰¾åˆ°åˆ™è¿”å› undefined
+ */
+const filterJson = function (way, isDotLottiePath) {
+  try {
+    // ä»¥åŒæ­¥æ–¹å¼åˆ—å‡ºæ–‡ä»¶å¤¹ä¸‹æ‰€æœ‰æ–‡ä»¶å
+    let files = listFileSync(way, ['.json']);
+    if (isDotLottiePath) {
+      return files.find(item => {
+        return item !== 'manifest.json' && item.endsWith('.json');
+      });
+    } else {
+      return files.find(item => item.endsWith('.json'));
+    }
+  } catch (err) {
+    LogUtil.error(`Method filterJson err: ${JSON.stringify(err)}`);
+    return undefined;
+  }
+};
+
+/**
+ * æ£€æŸ¥æŒ‡å®šç›®å½•ä¸‹æ˜¯å¦å­˜åœ¨åŒ…å« JSON æ–‡ä»¶çš„å­ç›®å½•
+ *
+ * @param way - è¦æ‰«æçš„ç›®å½•è·¯å¾„
+ * @param isDotLottiePath - æ˜¯å¦ä¸º .lottie æ–‡ä»¶è·¯å¾„çš„æ ‡å¿—
+ * @returns è¿”å›æ‰¾åˆ°çš„åŒ…å« JSON æ–‡ä»¶çš„å­ç›®å½•åï¼Œå¦‚æœæ²¡æœ‰æ‰¾åˆ°åˆ™è¿”å› null
+ */
+const isHaveDirectory = function (way, isDotLottiePath) {
+  try {
+    // ä»¥åŒæ­¥æ–¹å¼åˆ—å‡ºæ–‡ä»¶å¤¹ä¸‹æ‰€æœ‰æ–‡ä»¶å
+    let files = listFileSync(way, ['.json']);
+    for (let i = 0; i < files.length; i++) {
+      let isDirectory = fs.statSync(`${way}/${files[i]}`).isDirectory();
+      if (isDirectory && files[i] !== '__MACOSX' && files[i] !== 'images') {
+        if (filterJson(`${way}/${files[i]}`, isDotLottiePath)) {
+          return files[i];
+        }
+      }
+    }
+  } catch (err) {
+    LogUtil.error(`Method isHaveDirectory err: ${JSON.stringify(err)}`);
+  }
+  return null;
+};
+
+/**
+ * å°†æŒ‡å®šç›®å½•ä¸‹çš„å›¾ç‰‡æ–‡ä»¶ç§»åŠ¨åˆ°ç›®æ ‡ç›®å½•çš„ images æ–‡ä»¶å¤¹ä¸­
+ *
+ * @param routerDir  - ç›®æ ‡ç›®å½•è·¯å¾„
+ * @param way - ç›¸å¯¹è·¯å¾„ï¼Œç”¨äºæŒ‡å®šæºç›®å½•çš„ä½ç½®
+ */
+const moveImages = function (routerDir, way) {
+  try {
+    // filesåˆ›å»ºæ–°imagesæ–‡ä»¶å¤¹
+    let dirPath = `${routerDir}/images`;
+    mkdirSync(dirPath);
+    let newWay = `${routerDir}/${way}/images`;
+    let files = listFileSync(newWay, ['.png', '.jpg', '.jpeg']);
+    for (let i = 0; i < files.length; i++) {
+      let srcPath = `${newWay}/${files[i]}`;
+      let destPath = `${dirPath}/${files[i]}`;
+      moveFileSync(srcPath, destPath);
+    }
+  } catch (err) {
+    LogUtil.error(`Method moveImages err: ${JSON.stringify(err)}`);
+  }
+};
+
+/**
+ * å°†æŒ‡å®šç›®å½•ä¸‹çš„ JSON æ–‡ä»¶ç§»åŠ¨åˆ°ç›®æ ‡ç›®å½•ä¸­
+ *
+ * @param routerDir - ç›®æ ‡ç›®å½•è·¯å¾„
+ * @param way - ç›¸å¯¹è·¯å¾„ï¼Œç”¨äºæŒ‡å®šæºç›®å½•çš„ä½ç½®
+ */
+const moveJson = function (routerDir, way) {
+  try {
+    let jsonWay = `${routerDir}/${way}`;
+    let jsonFile = listFileSync(jsonWay, ['.json']);
+    let newJson = jsonFile.find(item => item.endsWith('.json'));
+    let srcPath = `${jsonWay}/${newJson}`;
+    let destPath = `${routerDir}/${newJson}`;
+    moveFileSync(srcPath, destPath);
+  } catch (err) {
+    LogUtil.error(`Method moveJson err: ${JSON.stringify(err)}`);
+  }
+};
+
+/**
+ *  è§£å‹ç¼©å¹¶è¯»å– JSON æ–‡ä»¶
+ *
+ * @param url - æ–‡ä»¶çš„ URL åœ°å€
+ * @param cacheDir - ç¼“å­˜ç›®å½•è·¯å¾„
+ * @param fileDir - ç›®æ ‡ç›®å½•è·¯å¾„
+ * @returns è¿”å›ä¸€ä¸ª Promiseï¼Œè§£æä¸ºå¤„ç†åçš„ JSON æ•°æ®
+ */
+export const decompressAndReadJson = function (url, cacheDir, fileDir) {
+  const lastIndex = url.lastIndexOf('/');
+  const result = url.substring(lastIndex + 1);
+  let isDotLottiePath = url.endsWith('.lottie');
+  let inFile = `${cacheDir}/${result}`;
+  let outFile = fileDir;
+  let options = {
+    level: zlib.CompressLevel.COMPRESS_LEVEL_DEFAULT_COMPRESSION,
+    memLevel: zlib.MemLevel.MEM_LEVEL_MAX,
+    strategy: zlib.CompressStrategy.COMPRESS_STRATEGY_DEFAULT_STRATEGY,
+  };
+  return new Promise((resolve, reject) => {
+    zlib.decompressFile(inFile, outFile, options).then((data) => {
+      // è§£å‹å®Œæˆä¹‹åè¯»å– json æ•°æ®
+      if (isHaveDirectory(fileDir, isDotLottiePath)) {
+        let newFileDir = isHaveDirectory(fileDir, isDotLottiePath);
+        moveImages(fileDir, newFileDir);
+        moveJson(fileDir, newFileDir);
+        let zipData = readJson(url, fileDir);
+        // ä¿®æ”¹uè·¯å¾„
+        let newZipData = handleZipAssets(zipData, fileDir);
+        resolve(newZipData);
+      } else {
+        let zipData = readJson(url, fileDir);
+        // ä¿®æ”¹uè·¯å¾„
+        let newZipData = handleZipAssets(zipData, fileDir);
+        resolve(newZipData);
+      }
+    }).catch((errData) => {
+      reject(errData);
+    });
+  });
+};
+
+/**
+ * è¯»å–å¹¶è§£æ JSON æ–‡ä»¶
+ *
+ * @param url - æ–‡ä»¶çš„ URL åœ°å€
+ * @param readPath - è¯»å–è·¯å¾„
+ * @param errCallBack - é”™è¯¯å›è°ƒå‡½æ•°
+ * @returns è¿”å›è§£æåçš„ JSON å¯¹è±¡ï¼Œå¦‚æœæ²¡æœ‰è§£ææˆåŠŸåˆ™è¿”å› undefined
+ */
+export const readJson = function (url, readPath, errCallBack) {
+  try {
+    let textDecoderOptions = {
+      fatal: false,
+      ignoreBOM : true,
+    };
+    let resStr = util.TextDecoder.create('utf-8', textDecoderOptions);
+    let existResult = isCacheExist(url, readPath);
+    if (existResult?.isExist) {
+      let arrayBuffer = readFileSync(existResult.filePath);
+      // è§£ç çš„jsonæ•°æ®
+      let lottieStr = resStr.decodeToString(new Uint8Array(arrayBuffer));
+      return JSON.parse(lottieStr);
+    }
+    return undefined;
+  } catch (err) {
+    LogUtil.error(`Method readJson err: ${JSON.stringify(err)}`);
+    if (errCallBack) {
+      errCallBack('error', err);
+    }
+    return undefined;
+  }
+};
+
+/**
+ * æ£€æŸ¥æŒ‡å®š URL å¯¹åº”çš„æ–‡ä»¶æ˜¯å¦å­˜åœ¨äºç¼“å­˜ä¸­
+ *
+ * @param url - æ–‡ä»¶çš„ URL åœ°å€
+ * @param readPath - è¯»å–è·¯å¾„
+ * @returns è¿”å›ä¸€ä¸ªåŒ…å«æ˜¯å¦å­˜åœ¨æ–‡ä»¶å’Œæ–‡ä»¶è·¯å¾„çš„å¯¹è±¡ï¼Œå¦‚æœå‡ºé”™åˆ™è¿”å› undefined
+ */
+export const isCacheExist = function (url, readPath) {
+  try {
+    const lastIndex = url.lastIndexOf('/');
+    const result = url.substring(lastIndex + 1); // æœ€åä¸€ä¸ªæ–œæ åçš„å­—ç¬¦ä¸²  `${readPath}/${filterJson(readPath, url.endsWith('.lottie'))}`
+    // é€šè¿‡æ²™ç®±ä¸­ä¸‹è½½æˆ–è€…è§£å‹çš„æ–‡ä»¶åæ¥æ‰¾åˆ°æ–‡ä»¶æ‰€åœ¨è·¯å¾„
+    let filePath = hasSuffix(url, ['.json', '.js']) ? `${readPath}/${result}` :
+      `${readPath}/${filterJson(readPath, url.endsWith('.lottie'))}`;
+    // åŒæ­¥æ–¹æ³•åˆ¤æ–­æ²™ç®±é‡Œçš„æ–‡ä»¶æ˜¯å¦å­˜åœ¨
+    let isExist = isSandboxFileExist(filePath);
+    return {
+      isExist,
+      filePath,
+    };
+  } catch (err) {
+    LogUtil.error(`Method isCacheExist err: ${JSON.stringify(err)}`);
+    return undefined;
+  }
+};
+
+/**
+ * æ£€æŸ¥æŒ‡å®šè·¯å¾„ä¸‹æ˜¯å¦å­˜åœ¨å›¾ç‰‡æ–‡ä»¶
+ *
+ * @param way - ç›®æ ‡è·¯å¾„
+ * @returns è¿”å›ä¸€ä¸ªå¸ƒå°”å€¼ï¼Œè¡¨ç¤ºæ˜¯å¦å­˜åœ¨å›¾ç‰‡æ–‡ä»¶ï¼Œå¦‚æœå‡ºé”™åˆ™è¿”å› undefined
+ */
+export const isHaveImg = function (way) {
+  try {
+    let imgFiles = listFileSync(way, ['.png', '.jpg', '.jpeg']);
+    return imgFiles.some(item => {
+      return item.endsWith('.png') || item.endsWith('.jpg') || item.endsWith('.jpeg');
+    });
+  } catch (err) {
+    LogUtil.error(`Method isCacheExist err: ${JSON.stringify(err)}`);
+    return undefined;
+  }
+};
+
+
+/**
+ * æ£€æŸ¥URLæ˜¯å¦ä»¥æŒ‡å®šçš„åç¼€ç»“å°¾
+ *
+ * @param url - éœ€è¦æ£€æŸ¥çš„URLå­—ç¬¦ä¸²
+ * @param suffixes - å…è®¸çš„æ–‡ä»¶åç¼€æ•°ç»„ï¼ˆå¦‚['.json', '.js']ï¼‰
+ * @returns å¦‚æœURLä»¥æŒ‡å®šåç¼€ä¹‹ä¸€ç»“å°¾åˆ™è¿”å›trueï¼Œå¦åˆ™è¿”å›false
+ */
+const hasSuffix = function (url, suffixes) {
+  const lastDotIndex = url.lastIndexOf('.');
+  return lastDotIndex !== -1 && lastDotIndex < url.length - 1 && suffixes.includes(url.substring(lastDotIndex));
+};
+
+
+/**
+ * æ ¹æ®åŠ¨ç”»çš„ path/uri æ¨å¯¼å›¾ç‰‡èµ„æºåœ¨æ²™ç®±ä¸­çš„ç›¸å¯¹å­˜æ”¾ç›®å½•ï¼ˆç›¸å¯¹ filesDirï¼Œå«å°¾æ–œæ ï¼‰
+ * å¤ç”¨ createFilesDir çš„ç›®å½•æ´¾ç”Ÿè§„åˆ™ï¼Œä¿è¯å›¾ç‰‡ç›®å½•ä¸ json ç›®å½•ä¸€è‡´ï¼Œ
+ * ä»è€Œé¿å…ä¸åŒåŠ¨ç”»çš„åŒåå›¾ç‰‡ç»Ÿä¸€å­˜æ”¾åœ¨ loadImages ä¸‹è¢«ç›¸äº’è¦†ç›–ã€‚
+ * æœªæä¾› path/uri æ—¶å›é€€åˆ°å…±äº«ç›®å½• lottie/loadImages/ï¼ˆå…¼å®¹ç›´æ¥ä¼ å…¥ animationData çš„åœºæ™¯ï¼‰
+ *
+ * @param {string} [uriOrPath] - åŠ¨ç”»çš„ path æˆ– uri
+ * @returns {string} ç›¸å¯¹ filesDir çš„ç›®å½•è·¯å¾„ï¼ˆå«å°¾æ–œæ ï¼‰ï¼Œç”¨äº lottie èµ„æºçš„ item.u
+ */
+const resolveImageRelPath = function (uriOrPath) {
+  if (!uriOrPath) {
+    return 'lottie/loadImages/';
+  }
+  const parts = String(uriOrPath).split('/').filter(Boolean);
+  const fileNameWithExtension = parts.pop() || '';
+  const fileName = fileNameWithExtension.replace(/\.(?:zip|json|lottie)$/i, '');
+  let relativePath = '';
+  if (parts.length >= 2) {
+    relativePath = parts.slice(-2).join('/');
+  } else if (parts.length === 1) {
+    [relativePath] = parts;
+  }
+  return `lottie${relativePath ? `/${relativePath}` : ''}/${fileName}/`;
+};
+
+/**
+ * æ ¹æ®åŠ¨ç”»çš„ path/uri è§£æå›¾ç‰‡èµ„æºåœ¨æ²™ç®±ä¸­çš„ç»å¯¹å­˜æ”¾ç›®å½•
+ * ä¸ resolveImageRelPath æ´¾ç”Ÿè§„åˆ™ä¿æŒä¸€è‡´
+ *
+ * @param {string} [uriOrPath] - åŠ¨ç”»çš„ path æˆ– uri
+ * @returns {string} æ²™ç®±ä¸­çš„ç»å¯¹ç›®å½•è·¯å¾„
+ */
+export const resolveImageDir = function (uriOrPath) {
+  const contextFilesDir = getContext()?.filesDir || '';
+  const relPath = resolveImageRelPath(uriOrPath);
+  return `${contextFilesDir}/${relPath.replace(/\/$/, '')}`;
+};
+
+/**
+ * å¤„ç† Lottie åŠ¨ç”»æ•°æ®ä¸­çš„èµ„æºè·¯å¾„
+ *
+ * @param lottieData - Lottie åŠ¨ç”»æ•°æ®å¯¹è±¡
+ * @param {string} [uriOrPath] - åŠ¨ç”»çš„ path æˆ– uriï¼Œç”¨äºæ´¾ç”Ÿç‹¬ç«‹çš„å›¾ç‰‡å­˜æ”¾ç›®å½•
+ * @returns è¿”å›å¤„ç†åçš„ Lottie åŠ¨ç”»æ•°æ®å¯¹è±¡
+ */
+export const handleAssets = function (lottieData, uriOrPath) {
+  const imgRelPath = resolveImageRelPath(uriOrPath);
+  let updatedAssets = lottieData?.assets?.map((item, index) => {
+    if (item.id && item.p && item.p.startsWith('http')) {
+      item.p = `${item.id}.png`;
+      if (!item.u) {
+        item.u = imgRelPath;
+        item.e = 0;
+      }
+    }
+    return item;
+  });
+  if (lottieData) {
+    lottieData.assets = updatedAssets;
+  }
+  return lottieData;
+};
+
+/**
+ * å¤„ç† ZIP å‹ç¼©åŒ…ä¸­çš„ Lottie åŠ¨ç”»èµ„æºè·¯å¾„
+ *
+ * @param lottieData - Lottie åŠ¨ç”»æ•°æ®å¯¹è±¡
+ * @param zipRoute - ZIP æ–‡ä»¶çš„è·¯å¾„
+ * @returns è¿”å›å¤„ç†åçš„ Lottie åŠ¨ç”»æ•°æ®å¯¹è±¡
+ */
+export const handleZipAssets = function (lottieData, zipRoute) {
+  let lastPartStr = `/${zipRoute.split('/files/')[1]}`;
+
+  // ä¿®æ”¹uè·¯å¾„
+  let updatedZipAssets = lottieData?.assets?.map((item, index) => {
+    if (item.id && item.u) {
+      item.u = `${lastPartStr}/images/`;
+    }
+    return item;
+  });
+  if (lottieData) {
+    lottieData.assets = updatedZipAssets;
+  }
+  return lottieData;
+};
+
+/**
+ * åˆ›å»ºæ–‡ä»¶çš„ç›®å½•ç»“æ„
+ *
+ * @param url - æ–‡ä»¶çš„ URL åœ°å€
+ * @returns è¿”å›ä¸€ä¸ªåŒ…å«æ–‡ä»¶åå’Œå®Œæ•´è·¯å¾„çš„å¯¹è±¡
+ */
+export const createFilesDir = function(url) {
+  // æå–è·¯å¾„å„éƒ¨åˆ†å¹¶è¿‡æ»¤ç©ºå€¼
+  const parts = url.split('/').filter(Boolean);
+
+  // è·å–æ–‡ä»¶åï¼ˆç§»é™¤æœ€åä¸€éƒ¨åˆ†å¹¶å¤„ç†æ‰©å±•åï¼‰
+  const fileNameWithExtension = parts.pop() || '';
+  const fileName = fileNameWithExtension.replace(/\.(?:zip|json|lottie)$/i, '');
+
+  // æ„å»ºç›®å½•è·¯å¾„
+  const contextFilesDir = getContext()?.filesDir || '';
+
+  // æ ¹æ®ç›®å½•å±‚çº§æ„å»ºç›¸å¯¹è·¯å¾„
+  let relativePath = '';
+  if (parts.length >= 2) {
+    // å–å€’æ•°ä¸¤ä¸ªç›®å½•
+    relativePath = parts.slice(-2).join('/');
+  } else if (parts.length === 1) {
+    // åªæœ‰ä¸€ä¸ªç›®å½•
+    [relativePath] = parts;
+  }
+  // æ„å»ºå®Œæ•´è·¯å¾„
+  const fullPath = `${contextFilesDir}/lottie${relativePath ? `/${relativePath}` : ''}/${fileName}`;
+
+  // åˆ›å»ºç›®å½•
+  mkdirSync(fullPath, true);
+
+  return {
+    dataName: fileNameWithExtension,
+    route: fullPath,
+  };
+};
+
+/**
+ * åˆ›å»ºç”¨äºåŠ è½½å›¾ç‰‡çš„ç›®å½•
+ * ä¼ å…¥ path/uri æ—¶æŒ‰åŠ¨ç”»ç»´åº¦æ´¾ç”Ÿç‹¬ç«‹ç›®å½•ï¼Œé¿å…ä¸åŒåŠ¨ç”»åŒåå›¾ç‰‡äº’ç›¸è¦†ç›–ï¼›
+ * æœªä¼ å…¥æ—¶å›é€€åˆ°å…±äº«ç›®å½• lottie/loadImages
+ * @param {string} [uriOrPath] - åŠ¨ç”»çš„ path æˆ– uri
+ * @returns è¿”å›åˆ›å»ºçš„å›¾ç‰‡ç›®å½•è·¯å¾„
+ */
+export const createImageFilesDir = function (uriOrPath) {
+  let dirImgPath = resolveImageDir(uriOrPath);
+  mkdirSync(dirImgPath, true);
+  return dirImgPath;
+};
+
+/**
+ * åˆå¹¶å¤šä¸ª ArrayBuffer å¯¹è±¡ä¸ºä¸€ä¸ªæ–°çš„ ArrayBuffer
+ *
+ * @param arrayBuffers - è¦åˆå¹¶çš„ ArrayBuffer æ•°ç»„
+ * @returns è¿”å›åˆå¹¶åçš„ ArrayBuffer
+ */
+export const combineArrayBuffers = function (arrayBuffers) {
+  // è®¡ç®—å¤šä¸ªArrayBufferçš„æ€»å­—èŠ‚å¤§å°
+  let totalByteLength = 0;
+  for (const arrayBuffer of arrayBuffers) {
+    totalByteLength += arrayBuffer.byteLength;
+  }
+  // åˆ›å»ºä¸€ä¸ªæ–°çš„ArrayBuffer
+  const combinedArrayBuffer = new ArrayBuffer(totalByteLength);
+  // åˆ›å»ºä¸€ä¸ªUint8Arrayæ¥æ“ä½œæ–°çš„ArrayBuffer
+  const combinedUint8Array = new Uint8Array(combinedArrayBuffer);
+  // ä¾æ¬¡å¤åˆ¶æ¯ä¸ªArrayBufferçš„å†…å®¹åˆ°æ–°çš„ArrayBufferä¸­
+  let offset = 0;
+  for (const arrayBuffer of arrayBuffers) {
+    const sourceUint8Array = new Uint8Array(arrayBuffer);
+    combinedUint8Array.set(sourceUint8Array, offset);
+    offset += sourceUint8Array.length;
+  }
+  return combinedArrayBuffer;
+};
+
+/**
+ * æ£€æŸ¥ç»™å®šçš„ URI æ˜¯å¦ä¸ºJSONæ–‡ä»¶
+ *
+ * @param uri - è¦æ£€æŸ¥çš„æ–‡ä»¶ URI
+ * @returns è¿”å›ä¸€ä¸ªå¸ƒå°”å€¼ï¼Œè¡¨ç¤º URI æ˜¯å¦ä»¥ .json æˆ– .js ç»“å°¾
+ */
+export const isJsonFile = function (uri) {
+  return uri.endsWith('.json') || uri.endsWith('.js');
+};
+
+/**
+ * æ£€æŸ¥ç»™å®šçš„ URI æ˜¯å¦ä¸ºå‹ç¼©æ–‡ä»¶æˆ– Lottie åŠ¨ç”»æ–‡ä»¶
+ * @param uri - è¦æ£€æŸ¥çš„æ–‡ä»¶ URI
+ * @returns è¿”å›ä¸€ä¸ªå¸ƒå°”å€¼ï¼Œè¡¨ç¤º URI æ˜¯å¦ä»¥ .zip æˆ– .lottie ç»“å°¾
+ */
+export const isCompressdFile = function (uri) {
+  return uri.endsWith('.zip') || uri.endsWith('.lottie');
+};
+
+/**
+ * æ£€æŸ¥ç»™å®šçš„èµ„æºæ•°ç»„ä¸­æ˜¯å¦å­˜åœ¨ç½‘ç»œèµ„æº
+ *
+ * @param assets - èµ„æºæ•°ç»„ï¼Œæ¯ä¸ªèµ„æºå¯¹è±¡åŒ…å«å±æ€§ p
+ * @returns è¿”å›ä¸€ä¸ªå¸ƒå°”å€¼ï¼Œè¡¨ç¤ºèµ„æºæ•°ç»„ä¸­æ˜¯å¦å­˜åœ¨ä»¥ 'http' å¼€å¤´çš„ç½‘ç»œèµ„æº
+ */
+export const isExistNetworkAssets = function (assets) {
+  return assets?.some((item) => {
+    return item.p && item.p.startsWith('http');
+  });
+};
+Â•Ù~ hvigor_ignore_C:_workspace_env_devecostudio_5.0_devEcoStudio_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.file.fs.d.tsÙ{ hvigor_ignore_C:_workspace_env_devecostudio_5.0_devEcoStudio_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.util.d.tsÙ{ hvigor_ignore_C:_workspace_env_devecostudio_5.0_devEcoStudio_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.zlib.d.tsÙ‘C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\FileUtil.jsÙC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\LogUtil.jsÙ‘C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\DataUtil.jsÔrB˜±isLocalDependency¯isNodeEntryFile§pkgPath§pkgNameªpkgVersion±belongProjectPath±dependencyPkgInfo¨commonjsÂÂÙsC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie¬@ohos/lottie¦2.0.38Ù6C:\workspace\project\HarmonyOS_Project\lottie_pet_verbÔrC’§pkgNameªpkgVersion¬@ohos/lottie¦2.0.38ÔrD’¯hasNamedExportsªisCommonJSÃÂÃÚ9G/*
+ * Copyright (C) 2025 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the 'License');
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an 'AS IS' BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+import fs from '@ohos.file.fs';
+import util from '@ohos.util';
+import zlib from '@ohos.zlib';
+import { moveFileSync, mkdirSync, listFileSync, readFileSync, isSandboxFileExist } from './FileUtil';
+import {LogUtil} from './LogUtil';
+
+/**
+ * è¿‡æ»¤å¹¶è¿”å›æŒ‡å®šç›®å½•ä¸‹çš„ JSON æ–‡ä»¶
+ *
+ * @param way - è¦æ‰«æçš„ç›®å½•è·¯å¾„
+ * @param isDotLottiePath - æ˜¯å¦ä¸º .lottie æ–‡ä»¶è·¯å¾„çš„æ ‡å¿—
+ * @returns è¿”å›æ‰¾åˆ°çš„ JSON æ–‡ä»¶åï¼Œå¦‚æœæ²¡æœ‰æ‰¾åˆ°åˆ™è¿”å› undefined
+ */
+const filterJson = function (way, isDotLottiePath) {
+  try {
+    // ä»¥åŒæ­¥æ–¹å¼åˆ—å‡ºæ–‡ä»¶å¤¹ä¸‹æ‰€æœ‰æ–‡ä»¶å
+    let files = listFileSync(way, ['.json']);
+    if (isDotLottiePath) {
+      return files.find(item => {
+        return item !== 'manifest.json' && item.endsWith('.json');
+      });
+    } else {
+      return files.find(item => item.endsWith('.json'));
+    }
+  } catch (err) {
+    LogUtil.error(`Method filterJson err: ${JSON.stringify(err)}`);
+    return undefined;
+  }
+};
+
+/**
+ * æ£€æŸ¥æŒ‡å®šç›®å½•ä¸‹æ˜¯å¦å­˜åœ¨åŒ…å« JSON æ–‡ä»¶çš„å­ç›®å½•
+ *
+ * @param way - è¦æ‰«æçš„ç›®å½•è·¯å¾„
+ * @param isDotLottiePath - æ˜¯å¦ä¸º .lottie æ–‡ä»¶è·¯å¾„çš„æ ‡å¿—
+ * @returns è¿”å›æ‰¾åˆ°çš„åŒ…å« JSON æ–‡ä»¶çš„å­ç›®å½•åï¼Œå¦‚æœæ²¡æœ‰æ‰¾åˆ°åˆ™è¿”å› null
+ */
+const isHaveDirectory = function (way, isDotLottiePath) {
+  try {
+    // ä»¥åŒæ­¥æ–¹å¼åˆ—å‡ºæ–‡ä»¶å¤¹ä¸‹æ‰€æœ‰æ–‡ä»¶å
+    let files = listFileSync(way, ['.json']);
+    for (let i = 0; i < files.length; i++) {
+      let isDirectory = fs.statSync(`${way}/${files[i]}`).isDirectory();
+      if (isDirectory && files[i] !== '__MACOSX' && files[i] !== 'images') {
+        if (filterJson(`${way}/${files[i]}`, isDotLottiePath)) {
+          return files[i];
+        }
+      }
+    }
+  } catch (err) {
+    LogUtil.error(`Method isHaveDirectory err: ${JSON.stringify(err)}`);
+  }
+  return null;
+};
+
+/**
+ * å°†æŒ‡å®šç›®å½•ä¸‹çš„å›¾ç‰‡æ–‡ä»¶ç§»åŠ¨åˆ°ç›®æ ‡ç›®å½•çš„ images æ–‡ä»¶å¤¹ä¸­
+ *
+ * @param routerDir  - ç›®æ ‡ç›®å½•è·¯å¾„
+ * @param way - ç›¸å¯¹è·¯å¾„ï¼Œç”¨äºæŒ‡å®šæºç›®å½•çš„ä½ç½®
+ */
+const moveImages = function (routerDir, way) {
+  try {
+    // filesåˆ›å»ºæ–°imagesæ–‡ä»¶å¤¹
+    let dirPath = `${routerDir}/images`;
+    mkdirSync(dirPath);
+    let newWay = `${routerDir}/${way}/images`;
+    let files = listFileSync(newWay, ['.png', '.jpg', '.jpeg']);
+    for (let i = 0; i < files.length; i++) {
+      let srcPath = `${newWay}/${files[i]}`;
+      let destPath = `${dirPath}/${files[i]}`;
+      moveFileSync(srcPath, destPath);
+    }
+  } catch (err) {
+    LogUtil.error(`Method moveImages err: ${JSON.stringify(err)}`);
+  }
+};
+
+/**
+ * å°†æŒ‡å®šç›®å½•ä¸‹çš„ JSON æ–‡ä»¶ç§»åŠ¨åˆ°ç›®æ ‡ç›®å½•ä¸­
+ *
+ * @param routerDir - ç›®æ ‡ç›®å½•è·¯å¾„
+ * @param way - ç›¸å¯¹è·¯å¾„ï¼Œç”¨äºæŒ‡å®šæºç›®å½•çš„ä½ç½®
+ */
+const moveJson = function (routerDir, way) {
+  try {
+    let jsonWay = `${routerDir}/${way}`;
+    let jsonFile = listFileSync(jsonWay, ['.json']);
+    let newJson = jsonFile.find(item => item.endsWith('.json'));
+    let srcPath = `${jsonWay}/${newJson}`;
+    let destPath = `${routerDir}/${newJson}`;
+    moveFileSync(srcPath, destPath);
+  } catch (err) {
+    LogUtil.error(`Method moveJson err: ${JSON.stringify(err)}`);
+  }
+};
+
+/**
+ *  è§£å‹ç¼©å¹¶è¯»å– JSON æ–‡ä»¶
+ *
+ * @param url - æ–‡ä»¶çš„ URL åœ°å€
+ * @param cacheDir - ç¼“å­˜ç›®å½•è·¯å¾„
+ * @param fileDir - ç›®æ ‡ç›®å½•è·¯å¾„
+ * @returns è¿”å›ä¸€ä¸ª Promiseï¼Œè§£æä¸ºå¤„ç†åçš„ JSON æ•°æ®
+ */
+export const decompressAndReadJson = function (url, cacheDir, fileDir) {
+  const lastIndex = url.lastIndexOf('/');
+  const result = url.substring(lastIndex + 1);
+  let isDotLottiePath = url.endsWith('.lottie');
+  let inFile = `${cacheDir}/${result}`;
+  let outFile = fileDir;
+  let options = {
+    level: zlib.CompressLevel.COMPRESS_LEVEL_DEFAULT_COMPRESSION,
+    memLevel: zlib.MemLevel.MEM_LEVEL_MAX,
+    strategy: zlib.CompressStrategy.COMPRESS_STRATEGY_DEFAULT_STRATEGY,
+  };
+  return new Promise((resolve, reject) => {
+    zlib.decompressFile(inFile, outFile, options).then((data) => {
+      // è§£å‹å®Œæˆä¹‹åè¯»å– json æ•°æ®
+      if (isHaveDirectory(fileDir, isDotLottiePath)) {
+        let newFileDir = isHaveDirectory(fileDir, isDotLottiePath);
+        moveImages(fileDir, newFileDir);
+        moveJson(fileDir, newFileDir);
+        let zipData = readJson(url, fileDir);
+        // ä¿®æ”¹uè·¯å¾„
+        let newZipData = handleZipAssets(zipData, fileDir);
+        resolve(newZipData);
+      } else {
+        let zipData = readJson(url, fileDir);
+        // ä¿®æ”¹uè·¯å¾„
+        let newZipData = handleZipAssets(zipData, fileDir);
+        resolve(newZipData);
+      }
+    }).catch((errData) => {
+      reject(errData);
+    });
+  });
+};
+
+/**
+ * è¯»å–å¹¶è§£æ JSON æ–‡ä»¶
+ *
+ * @param url - æ–‡ä»¶çš„ URL åœ°å€
+ * @param readPath - è¯»å–è·¯å¾„
+ * @param errCallBack - é”™è¯¯å›è°ƒå‡½æ•°
+ * @returns è¿”å›è§£æåçš„ JSON å¯¹è±¡ï¼Œå¦‚æœæ²¡æœ‰è§£ææˆåŠŸåˆ™è¿”å› undefined
+ */
+export const readJson = function (url, readPath, errCallBack) {
+  try {
+    let textDecoderOptions = {
+      fatal: false,
+      ignoreBOM : true,
+    };
+    let resStr = util.TextDecoder.create('utf-8', textDecoderOptions);
+    let existResult = isCacheExist(url, readPath);
+    if (existResult?.isExist) {
+      let arrayBuffer = readFileSync(existResult.filePath);
+      // è§£ç çš„jsonæ•°æ®
+      let lottieStr = resStr.decodeToString(new Uint8Array(arrayBuffer));
+      return JSON.parse(lottieStr);
+    }
+    return undefined;
+  } catch (err) {
+    LogUtil.error(`Method readJson err: ${JSON.stringify(err)}`);
+    if (errCallBack) {
+      errCallBack('error', err);
+    }
+    return undefined;
+  }
+};
+
+/**
+ * æ£€æŸ¥æŒ‡å®š URL å¯¹åº”çš„æ–‡ä»¶æ˜¯å¦å­˜åœ¨äºç¼“å­˜ä¸­
+ *
+ * @param url - æ–‡ä»¶çš„ URL åœ°å€
+ * @param readPath - è¯»å–è·¯å¾„
+ * @returns è¿”å›ä¸€ä¸ªåŒ…å«æ˜¯å¦å­˜åœ¨æ–‡ä»¶å’Œæ–‡ä»¶è·¯å¾„çš„å¯¹è±¡ï¼Œå¦‚æœå‡ºé”™åˆ™è¿”å› undefined
+ */
+export const isCacheExist = function (url, readPath) {
+  try {
+    const lastIndex = url.lastIndexOf('/');
+    const result = url.substring(lastIndex + 1); // æœ€åä¸€ä¸ªæ–œæ åçš„å­—ç¬¦ä¸²  `${readPath}/${filterJson(readPath, url.endsWith('.lottie'))}`
+    // é€šè¿‡æ²™ç®±ä¸­ä¸‹è½½æˆ–è€…è§£å‹çš„æ–‡ä»¶åæ¥æ‰¾åˆ°æ–‡ä»¶æ‰€åœ¨è·¯å¾„
+    let filePath = hasSuffix(url, ['.json', '.js']) ? `${readPath}/${result}` :
+      `${readPath}/${filterJson(readPath, url.endsWith('.lottie'))}`;
+    // åŒæ­¥æ–¹æ³•åˆ¤æ–­æ²™ç®±é‡Œçš„æ–‡ä»¶æ˜¯å¦å­˜åœ¨
+    let isExist = isSandboxFileExist(filePath);
+    return {
+      isExist,
+      filePath,
+    };
+  } catch (err) {
+    LogUtil.error(`Method isCacheExist err: ${JSON.stringify(err)}`);
+    return undefined;
+  }
+};
+
+/**
+ * æ£€æŸ¥æŒ‡å®šè·¯å¾„ä¸‹æ˜¯å¦å­˜åœ¨å›¾ç‰‡æ–‡ä»¶
+ *
+ * @param way - ç›®æ ‡è·¯å¾„
+ * @returns è¿”å›ä¸€ä¸ªå¸ƒå°”å€¼ï¼Œè¡¨ç¤ºæ˜¯å¦å­˜åœ¨å›¾ç‰‡æ–‡ä»¶ï¼Œå¦‚æœå‡ºé”™åˆ™è¿”å› undefined
+ */
+export const isHaveImg = function (way) {
+  try {
+    let imgFiles = listFileSync(way, ['.png', '.jpg', '.jpeg']);
+    return imgFiles.some(item => {
+      return item.endsWith('.png') || item.endsWith('.jpg') || item.endsWith('.jpeg');
+    });
+  } catch (err) {
+    LogUtil.error(`Method isCacheExist err: ${JSON.stringify(err)}`);
+    return undefined;
+  }
+};
+
+
+/**
+ * æ£€æŸ¥URLæ˜¯å¦ä»¥æŒ‡å®šçš„åç¼€ç»“å°¾
+ *
+ * @param url - éœ€è¦æ£€æŸ¥çš„URLå­—ç¬¦ä¸²
+ * @param suffixes - å…è®¸çš„æ–‡ä»¶åç¼€æ•°ç»„ï¼ˆå¦‚['.json', '.js']ï¼‰
+ * @returns å¦‚æœURLä»¥æŒ‡å®šåç¼€ä¹‹ä¸€ç»“å°¾åˆ™è¿”å›trueï¼Œå¦åˆ™è¿”å›false
+ */
+const hasSuffix = function (url, suffixes) {
+  const lastDotIndex = url.lastIndexOf('.');
+  return lastDotIndex !== -1 && lastDotIndex < url.length - 1 && suffixes.includes(url.substring(lastDotIndex));
+};
+
+
+/**
+ * æ ¹æ®åŠ¨ç”»çš„ path/uri æ¨å¯¼å›¾ç‰‡èµ„æºåœ¨æ²™ç®±ä¸­çš„ç›¸å¯¹å­˜æ”¾ç›®å½•ï¼ˆç›¸å¯¹ filesDirï¼Œå«å°¾æ–œæ ï¼‰
+ * å¤ç”¨ createFilesDir çš„ç›®å½•æ´¾ç”Ÿè§„åˆ™ï¼Œä¿è¯å›¾ç‰‡ç›®å½•ä¸ json ç›®å½•ä¸€è‡´ï¼Œ
+ * ä»è€Œé¿å…ä¸åŒåŠ¨ç”»çš„åŒåå›¾ç‰‡ç»Ÿä¸€å­˜æ”¾åœ¨ loadImages ä¸‹è¢«ç›¸äº’è¦†ç›–ã€‚
+ * æœªæä¾› path/uri æ—¶å›é€€åˆ°å…±äº«ç›®å½• lottie/loadImages/ï¼ˆå…¼å®¹ç›´æ¥ä¼ å…¥ animationData çš„åœºæ™¯ï¼‰
+ *
+ * @param {string} [uriOrPath] - åŠ¨ç”»çš„ path æˆ– uri
+ * @returns {string} ç›¸å¯¹ filesDir çš„ç›®å½•è·¯å¾„ï¼ˆå«å°¾æ–œæ ï¼‰ï¼Œç”¨äº lottie èµ„æºçš„ item.u
+ */
+const resolveImageRelPath = function (uriOrPath) {
+  if (!uriOrPath) {
+    return 'lottie/loadImages/';
+  }
+  const parts = String(uriOrPath).split('/').filter(Boolean);
+  const fileNameWithExtension = parts.pop() || '';
+  const fileName = fileNameWithExtension.replace(/\.(?:zip|json|lottie)$/i, '');
+  let relativePath = '';
+  if (parts.length >= 2) {
+    relativePath = parts.slice(-2).join('/');
+  } else if (parts.length === 1) {
+    [relativePath] = parts;
+  }
+  return `lottie${relativePath ? `/${relativePath}` : ''}/${fileName}/`;
+};
+
+/**
+ * æ ¹æ®åŠ¨ç”»çš„ path/uri è§£æå›¾ç‰‡èµ„æºåœ¨æ²™ç®±ä¸­çš„ç»å¯¹å­˜æ”¾ç›®å½•
+ * ä¸ resolveImageRelPath æ´¾ç”Ÿè§„åˆ™ä¿æŒä¸€è‡´
+ *
+ * @param {string} [uriOrPath] - åŠ¨ç”»çš„ path æˆ– uri
+ * @returns {string} æ²™ç®±ä¸­çš„ç»å¯¹ç›®å½•è·¯å¾„
+ */
+export const resolveImageDir = function (uriOrPath) {
+  const contextFilesDir = getContext()?.filesDir || '';
+  const relPath = resolveImageRelPath(uriOrPath);
+  return `${contextFilesDir}/${relPath.replace(/\/$/, '')}`;
+};
+
+/**
+ * å¤„ç† Lottie åŠ¨ç”»æ•°æ®ä¸­çš„èµ„æºè·¯å¾„
+ *
+ * @param lottieData - Lottie åŠ¨ç”»æ•°æ®å¯¹è±¡
+ * @param {string} [uriOrPath] - åŠ¨ç”»çš„ path æˆ– uriï¼Œç”¨äºæ´¾ç”Ÿç‹¬ç«‹çš„å›¾ç‰‡å­˜æ”¾ç›®å½•
+ * @returns è¿”å›å¤„ç†åçš„ Lottie åŠ¨ç”»æ•°æ®å¯¹è±¡
+ */
+export const handleAssets = function (lottieData, uriOrPath) {
+  const imgRelPath = resolveImageRelPath(uriOrPath);
+  let updatedAssets = lottieData?.assets?.map((item, index) => {
+    if (item.id && item.p && item.p.startsWith('http')) {
+      item.p = `${item.id}.png`;
+      if (!item.u) {
+        item.u = imgRelPath;
+        item.e = 0;
+      }
+    }
+    return item;
+  });
+  if (lottieData) {
+    lottieData.assets = updatedAssets;
+  }
+  return lottieData;
+};
+
+/**
+ * å¤„ç† ZIP å‹ç¼©åŒ…ä¸­çš„ Lottie åŠ¨ç”»èµ„æºè·¯å¾„
+ *
+ * @param lottieData - Lottie åŠ¨ç”»æ•°æ®å¯¹è±¡
+ * @param zipRoute - ZIP æ–‡ä»¶çš„è·¯å¾„
+ * @returns è¿”å›å¤„ç†åçš„ Lottie åŠ¨ç”»æ•°æ®å¯¹è±¡
+ */
+export const handleZipAssets = function (lottieData, zipRoute) {
+  let lastPartStr = `/${zipRoute.split('/files/')[1]}`;
+
+  // ä¿®æ”¹uè·¯å¾„
+  let updatedZipAssets = lottieData?.assets?.map((item, index) => {
+    if (item.id && item.u) {
+      item.u = `${lastPartStr}/images/`;
+    }
+    return item;
+  });
+  if (lottieData) {
+    lottieData.assets = updatedZipAssets;
+  }
+  return lottieData;
+};
+
+/**
+ * åˆ›å»ºæ–‡ä»¶çš„ç›®å½•ç»“æ„
+ *
+ * @param url - æ–‡ä»¶çš„ URL åœ°å€
+ * @returns è¿”å›ä¸€ä¸ªåŒ…å«æ–‡ä»¶åå’Œå®Œæ•´è·¯å¾„çš„å¯¹è±¡
+ */
+export const createFilesDir = function(url) {
+  // æå–è·¯å¾„å„éƒ¨åˆ†å¹¶è¿‡æ»¤ç©ºå€¼
+  const parts = url.split('/').filter(Boolean);
+
+  // è·å–æ–‡ä»¶åï¼ˆç§»é™¤æœ€åä¸€éƒ¨åˆ†å¹¶å¤„ç†æ‰©å±•åï¼‰
+  const fileNameWithExtension = parts.pop() || '';
+  const fileName = fileNameWithExtension.replace(/\.(?:zip|json|lottie)$/i, '');
+
+  // æ„å»ºç›®å½•è·¯å¾„
+  const contextFilesDir = getContext()?.filesDir || '';
+
+  // æ ¹æ®ç›®å½•å±‚çº§æ„å»ºç›¸å¯¹è·¯å¾„
+  let relativePath = '';
+  if (parts.length >= 2) {
+    // å–å€’æ•°ä¸¤ä¸ªç›®å½•
+    relativePath = parts.slice(-2).join('/');
+  } else if (parts.length === 1) {
+    // åªæœ‰ä¸€ä¸ªç›®å½•
+    [relativePath] = parts;
+  }
+  // æ„å»ºå®Œæ•´è·¯å¾„
+  const fullPath = `${contextFilesDir}/lottie${relativePath ? `/${relativePath}` : ''}/${fileName}`;
+
+  // åˆ›å»ºç›®å½•
+  mkdirSync(fullPath, true);
+
+  return {
+    dataName: fileNameWithExtension,
+    route: fullPath,
+  };
+};
+
+/**
+ * åˆ›å»ºç”¨äºåŠ è½½å›¾ç‰‡çš„ç›®å½•
+ * ä¼ å…¥ path/uri æ—¶æŒ‰åŠ¨ç”»ç»´åº¦æ´¾ç”Ÿç‹¬ç«‹ç›®å½•ï¼Œé¿å…ä¸åŒåŠ¨ç”»åŒåå›¾ç‰‡äº’ç›¸è¦†ç›–ï¼›
+ * æœªä¼ å…¥æ—¶å›é€€åˆ°å…±äº«ç›®å½• lottie/loadImages
+ * @param {string} [uriOrPath] - åŠ¨ç”»çš„ path æˆ– uri
+ * @returns è¿”å›åˆ›å»ºçš„å›¾ç‰‡ç›®å½•è·¯å¾„
+ */
+export const createImageFilesDir = function (uriOrPath) {
+  let dirImgPath = resolveImageDir(uriOrPath);
+  mkdirSync(dirImgPath, true);
+  return dirImgPath;
+};
+
+/**
+ * åˆå¹¶å¤šä¸ª ArrayBuffer å¯¹è±¡ä¸ºä¸€ä¸ªæ–°çš„ ArrayBuffer
+ *
+ * @param arrayBuffers - è¦åˆå¹¶çš„ ArrayBuffer æ•°ç»„
+ * @returns è¿”å›åˆå¹¶åçš„ ArrayBuffer
+ */
+export const combineArrayBuffers = function (arrayBuffers) {
+  // è®¡ç®—å¤šä¸ªArrayBufferçš„æ€»å­—èŠ‚å¤§å°
+  let totalByteLength = 0;
+  for (const arrayBuffer of arrayBuffers) {
+    totalByteLength += arrayBuffer.byteLength;
+  }
+  // åˆ›å»ºä¸€ä¸ªæ–°çš„ArrayBuffer
+  const combinedArrayBuffer = new ArrayBuffer(totalByteLength);
+  // åˆ›å»ºä¸€ä¸ªUint8Arrayæ¥æ“ä½œæ–°çš„ArrayBuffer
+  const combinedUint8Array = new Uint8Array(combinedArrayBuffer);
+  // ä¾æ¬¡å¤åˆ¶æ¯ä¸ªArrayBufferçš„å†…å®¹åˆ°æ–°çš„ArrayBufferä¸­
+  let offset = 0;
+  for (const arrayBuffer of arrayBuffers) {
+    const sourceUint8Array = new Uint8Array(arrayBuffer);
+    combinedUint8Array.set(sourceUint8Array, offset);
+    offset += sourceUint8Array.length;
+  }
+  return combinedArrayBuffer;
+};
+
+/**
+ * æ£€æŸ¥ç»™å®šçš„ URI æ˜¯å¦ä¸ºJSONæ–‡ä»¶
+ *
+ * @param uri - è¦æ£€æŸ¥çš„æ–‡ä»¶ URI
+ * @returns è¿”å›ä¸€ä¸ªå¸ƒå°”å€¼ï¼Œè¡¨ç¤º URI æ˜¯å¦ä»¥ .json æˆ– .js ç»“å°¾
+ */
+export const isJsonFile = function (uri) {
+  return uri.endsWith('.json') || uri.endsWith('.js');
+};
+
+/**
+ * æ£€æŸ¥ç»™å®šçš„ URI æ˜¯å¦ä¸ºå‹ç¼©æ–‡ä»¶æˆ– Lottie åŠ¨ç”»æ–‡ä»¶
+ * @param uri - è¦æ£€æŸ¥çš„æ–‡ä»¶ URI
+ * @returns è¿”å›ä¸€ä¸ªå¸ƒå°”å€¼ï¼Œè¡¨ç¤º URI æ˜¯å¦ä»¥ .zip æˆ– .lottie ç»“å°¾
+ */
+export const isCompressdFile = function (uri) {
+  return uri.endsWith('.zip') || uri.endsWith('.lottie');
+};
+
+/**
+ * æ£€æŸ¥ç»™å®šçš„èµ„æºæ•°ç»„ä¸­æ˜¯å¦å­˜åœ¨ç½‘ç»œèµ„æº
+ *
+ * @param assets - èµ„æºæ•°ç»„ï¼Œæ¯ä¸ªèµ„æºå¯¹è±¡åŒ…å«å±æ€§ p
+ * @returns è¿”å›ä¸€ä¸ªå¸ƒå°”å€¼ï¼Œè¡¨ç¤ºèµ„æºæ•°ç»„ä¸­æ˜¯å¦å­˜åœ¨ä»¥ 'http' å¼€å¤´çš„ç½‘ç»œèµ„æº
+ */
+export const isExistNetworkAssets = function (assets) {
+  return assets?.some((item) => {
+    return item.p && item.p.startsWith('http');
+  });
+};
+ÔrE•§version¨mappings¥names§sources®sourcesContentÜµ‘”    ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”  	 ‘”  
+ ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”    ‘”  ! ‘”  " ‘”  # ‘”  $ ‘”  % ‘”  & ‘”  ' ‘”  ( ‘”  ) ‘”  * ‘”  + ‘”  , ‘”  - ‘”  . ‘”  / ‘”  0 ‘”  1 ‘”  2 ‘”  3 ‘”  4 ‘”  5 ‘”  6 ‘”  7 ‘”  8 ‘”  9 ‘”  : ‘”  ; ‘”  < ‘”  = ‘”  > ‘”  ? ‘”  Ì@ ‘”  ÌA ‘”  ÌB ‘”  ÌC ‘”  ÌD ‘”  ÌE ‘”  ÌF ‘”  ÌG ‘”  ÌH ‘”  ÌI ‘”  ÌJ ‘”  ÌK ‘”  ÌL ‘”  ÌM ‘”  ÌN ‘”  ÌO ‘”  ÌP ‘”  ÌQ ‘”  ÌR ‘”  ÌS ‘”  ÌT ‘”  ÌU ‘”  ÌV ‘”  ÌW ‘”  ÌX ‘”  ÌY ‘”  ÌZ ‘”  Ì[ ‘”  Ì\ ‘”  Ì] ‘”  Ì^ ‘”  Ì_ ‘”  Ì` ‘”  Ìa ‘”  Ìb ‘”  Ìc ‘”  Ìd ‘”  Ìe ‘”  Ìf ‘”  Ìg ‘”  Ìh ‘”  Ìi ‘”  Ìj ‘”  Ìk ‘”  Ìl ‘”  Ìm ‘”  Ìn ‘”  Ìo ‘”  Ìp ‘”  Ìq ‘”  Ìr ‘”  Ìs ‘”  Ìt ‘”  Ìu ‘”  Ìv ‘”  Ìw ‘”  Ìx ‘”  Ìy ‘”  Ìz ‘”  Ì{ ‘”  Ì| ‘”  Ì} ‘”  Ì~ ‘”  Ì ‘”  Ì€ ‘”  Ì ‘”  Ì‚ ‘”  Ìƒ ‘”  Ì„ ‘”  Ì… ‘”  Ì† ‘”  Ì‡ ‘”  Ìˆ ‘”  Ì‰ ‘”  ÌŠ ‘”  Ì‹ ‘”  ÌŒ ‘”  Ì ‘”  Ì ‘”  Ì ‘”  Ì ‘”  Ì‘ ‘”  Ì’ ‘”  Ì“ ‘”  Ì” ‘”  Ì• ‘”  Ì– ‘”  Ì— ‘”  Ì˜ ‘”  Ì™ ‘”  Ìš ‘”  Ì› ‘”  Ìœ ‘”  Ì ‘”  Ì ‘”  ÌŸ ‘”  Ì  ‘”  Ì¡ ‘”  Ì¢ ‘”  Ì£ ‘”  Ì¤ ‘”  Ì¥ ‘”  Ì¦ ‘”  Ì§ ‘”  Ì¨ ‘”  Ì© ‘”  Ìª ‘”  Ì« ‘”  Ì¬ ‘”  Ì­ ‘”  Ì® ‘”  Ì¯ ‘”  Ì° ‘”  Ì± ‘”  Ì² ‘”  Ì³ ‘”  Ì´ ‘”  Ìµ ‘”  Ì¶ ‘”  Ì· ‘”  Ì¸ ‘”  Ì¹ ‘”  Ìº ‘”  Ì» ‘”  Ì¼ ‘”  Ì½ ‘”  Ì¾ ‘”  Ì¿ ‘”  ÌÀ ‘”  ÌÁ ‘”  ÌÂ ‘”  ÌÃ ‘”  ÌÄ ‘”  ÌÅ ‘”  ÌÆ ‘”  ÌÇ ‘”  ÌÈ ‘”  ÌÉ ‘”  ÌÊ ‘”  ÌË ‘”  ÌÌ ‘”  ÌÍ ‘”  ÌÎ ‘”  ÌÏ ‘”  ÌĞ ‘”  ÌÑ ‘”  ÌÒ ‘”  ÌÓ ‘”  ÌÔ ‘”  ÌÕ ‘”  ÌÖ ‘”  Ì× ‘”  ÌØ ‘”  ÌÙ ‘”  ÌÚ ‘”  ÌÛ ‘”  ÌÜ ‘”  Ìİ ‘”  ÌŞ ‘”  Ìß ‘”  Ìà ‘”  Ìá ‘”  Ìâ ‘”  Ìã ‘”  Ìä ‘”  Ìå ‘”  Ìæ ‘”  Ìç ‘”  Ìè ‘”  Ìé ‘”  Ìê ‘”  Ìë ‘”  Ìì ‘”  Ìí ‘”  Ìî ‘”  Ìï ‘”  Ìğ ‘”  Ìñ ‘”  Ìò ‘”  Ìó ‘”  Ìô ‘”  Ìõ ‘”  Ìö ‘”  Ì÷ ‘”  Ìø ‘”  Ìù ‘”  Ìú ‘”  Ìû ‘”  Ìü ‘”  Ìı ‘”  Ìş ‘”  Ìÿ ‘”  Í  ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í	 ‘”  Í
+ ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í  ‘”  Í! ‘”  Í" ‘”  Í# ‘”  Í$ ‘”  Í% ‘”  Í& ‘”  Í' ‘”  Í( ‘”  Í) ‘”  Í* ‘”  Í+ ‘”  Í, ‘”  Í- ‘”  Í. ‘”  Í/ ‘”  Í0 ‘”  Í1 ‘”  Í2 ‘”  Í3 ‘”  Í4 ‘”  Í5 ‘”  Í6 ‘”  Í7 ‘”  Í8 ‘”  Í9 ‘”  Í: ‘”  Í; ‘”  Í< ‘”  Í= ‘”  Í> ‘”  Í? ‘”  Í@ ‘”  ÍA ‘”  ÍB ‘”  ÍC ‘”  ÍD ‘”  ÍE ‘”  ÍF ‘”  ÍG ‘”  ÍH ‘”  ÍI ‘”  ÍJ ‘”  ÍK ‘”  ÍL ‘”  ÍM ‘”  ÍN ‘”  ÍO ‘”  ÍP ‘”  ÍQ ‘”  ÍR ‘”  ÍS ‘”  ÍT ‘”  ÍU ‘”  ÍV ‘”  ÍW ‘”  ÍX ‘”  ÍY ‘”  ÍZ ‘”  Í[ ‘”  Í\ ‘”  Í] ‘”  Í^ ‘”  Í_ ‘”  Í` ‘”  Ía ‘”  Íb ‘”  Íc ‘”  Íd ‘”  Íe ‘”  Íf ‘”  Íg ‘”  Íh ‘”  Íi ‘”  Íj ‘”  Ík ‘”  Íl ‘”  Ím ‘”  Ín ‘”  Ío ‘”  Íp ‘”  Íq ‘”  Ír ‘”  Ís ‘”  Ít ‘”  Íu ‘”  Ív ‘”  Íw ‘”  Íx ‘”  Íy ‘”  Íz ‘”  Í{ ‘”  Í| ‘”  Í} ‘”  Í~ ‘”  Í ‘”  Í€ ‘”  Í ‘”  Í‚ ‘”  Íƒ ‘”  Í„ ‘”  Í… ‘”  Í† ‘”  Í‡ ‘”  Íˆ ‘”  Í‰ ‘”  ÍŠ ‘”  Í‹ ‘”  ÍŒ ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í‘ ‘”  Í’ ‘”  Í“ ‘”  Í” ‘”  Í• ‘”  Í– ‘”  Í— ‘”  Í˜ ‘”  Í™ ‘”  Íš ‘”  Í› ‘”  Íœ ‘”  Í ‘”  Í ‘”  ÍŸ ‘”  Í  ‘”  Í¡ ‘”  Í¢ ‘”  Í£ ‘”  Í¤ ‘”  Í¥ ‘”  Í¦ ‘”  Í§ ‘”  Í¨ ‘”  Í© ‘”  Íª ‘”  Í« ‘”  Í¬ ‘”  Í­ ‘”  Í® ‘”  Í¯ ‘”  Í° ‘”  Í± ‘”  Í² ‘”  Í³ ‘Ù‘C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\DataUtil.js‘Ú9G/*
+ * Copyright (C) 2025 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the 'License');
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an 'AS IS' BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+import fs from '@ohos.file.fs';
+import util from '@ohos.util';
+import zlib from '@ohos.zlib';
+import { moveFileSync, mkdirSync, listFileSync, readFileSync, isSandboxFileExist } from './FileUtil';
+import {LogUtil} from './LogUtil';
+
+/**
+ * è¿‡æ»¤å¹¶è¿”å›æŒ‡å®šç›®å½•ä¸‹çš„ JSON æ–‡ä»¶
+ *
+ * @param way - è¦æ‰«æçš„ç›®å½•è·¯å¾„
+ * @param isDotLottiePath - æ˜¯å¦ä¸º .lottie æ–‡ä»¶è·¯å¾„çš„æ ‡å¿—
+ * @returns è¿”å›æ‰¾åˆ°çš„ JSON æ–‡ä»¶åï¼Œå¦‚æœæ²¡æœ‰æ‰¾åˆ°åˆ™è¿”å› undefined
+ */
+const filterJson = function (way, isDotLottiePath) {
+  try {
+    // ä»¥åŒæ­¥æ–¹å¼åˆ—å‡ºæ–‡ä»¶å¤¹ä¸‹æ‰€æœ‰æ–‡ä»¶å
+    let files = listFileSync(way, ['.json']);
+    if (isDotLottiePath) {
+      return files.find(item => {
+        return item !== 'manifest.json' && item.endsWith('.json');
+      });
+    } else {
+      return files.find(item => item.endsWith('.json'));
+    }
+  } catch (err) {
+    LogUtil.error(`Method filterJson err: ${JSON.stringify(err)}`);
+    return undefined;
+  }
+};
+
+/**
+ * æ£€æŸ¥æŒ‡å®šç›®å½•ä¸‹æ˜¯å¦å­˜åœ¨åŒ…å« JSON æ–‡ä»¶çš„å­ç›®å½•
+ *
+ * @param way - è¦æ‰«æçš„ç›®å½•è·¯å¾„
+ * @param isDotLottiePath - æ˜¯å¦ä¸º .lottie æ–‡ä»¶è·¯å¾„çš„æ ‡å¿—
+ * @returns è¿”å›æ‰¾åˆ°çš„åŒ…å« JSON æ–‡ä»¶çš„å­ç›®å½•åï¼Œå¦‚æœæ²¡æœ‰æ‰¾åˆ°åˆ™è¿”å› null
+ */
+const isHaveDirectory = function (way, isDotLottiePath) {
+  try {
+    // ä»¥åŒæ­¥æ–¹å¼åˆ—å‡ºæ–‡ä»¶å¤¹ä¸‹æ‰€æœ‰æ–‡ä»¶å
+    let files = listFileSync(way, ['.json']);
+    for (let i = 0; i < files.length; i++) {
+      let isDirectory = fs.statSync(`${way}/${files[i]}`).isDirectory();
+      if (isDirectory && files[i] !== '__MACOSX' && files[i] !== 'images') {
+        if (filterJson(`${way}/${files[i]}`, isDotLottiePath)) {
+          return files[i];
+        }
+      }
+    }
+  } catch (err) {
+    LogUtil.error(`Method isHaveDirectory err: ${JSON.stringify(err)}`);
+  }
+  return null;
+};
+
+/**
+ * å°†æŒ‡å®šç›®å½•ä¸‹çš„å›¾ç‰‡æ–‡ä»¶ç§»åŠ¨åˆ°ç›®æ ‡ç›®å½•çš„ images æ–‡ä»¶å¤¹ä¸­
+ *
+ * @param routerDir  - ç›®æ ‡ç›®å½•è·¯å¾„
+ * @param way - ç›¸å¯¹è·¯å¾„ï¼Œç”¨äºæŒ‡å®šæºç›®å½•çš„ä½ç½®
+ */
+const moveImages = function (routerDir, way) {
+  try {
+    // filesåˆ›å»ºæ–°imagesæ–‡ä»¶å¤¹
+    let dirPath = `${routerDir}/images`;
+    mkdirSync(dirPath);
+    let newWay = `${routerDir}/${way}/images`;
+    let files = listFileSync(newWay, ['.png', '.jpg', '.jpeg']);
+    for (let i = 0; i < files.length; i++) {
+      let srcPath = `${newWay}/${files[i]}`;
+      let destPath = `${dirPath}/${files[i]}`;
+      moveFileSync(srcPath, destPath);
+    }
+  } catch (err) {
+    LogUtil.error(`Method moveImages err: ${JSON.stringify(err)}`);
+  }
+};
+
+/**
+ * å°†æŒ‡å®šç›®å½•ä¸‹çš„ JSON æ–‡ä»¶ç§»åŠ¨åˆ°ç›®æ ‡ç›®å½•ä¸­
+ *
+ * @param routerDir - ç›®æ ‡ç›®å½•è·¯å¾„
+ * @param way - ç›¸å¯¹è·¯å¾„ï¼Œç”¨äºæŒ‡å®šæºç›®å½•çš„ä½ç½®
+ */
+const moveJson = function (routerDir, way) {
+  try {
+    let jsonWay = `${routerDir}/${way}`;
+    let jsonFile = listFileSync(jsonWay, ['.json']);
+    let newJson = jsonFile.find(item => item.endsWith('.json'));
+    let srcPath = `${jsonWay}/${newJson}`;
+    let destPath = `${routerDir}/${newJson}`;
+    moveFileSync(srcPath, destPath);
+  } catch (err) {
+    LogUtil.error(`Method moveJson err: ${JSON.stringify(err)}`);
+  }
+};
+
+/**
+ *  è§£å‹ç¼©å¹¶è¯»å– JSON æ–‡ä»¶
+ *
+ * @param url - æ–‡ä»¶çš„ URL åœ°å€
+ * @param cacheDir - ç¼“å­˜ç›®å½•è·¯å¾„
+ * @param fileDir - ç›®æ ‡ç›®å½•è·¯å¾„
+ * @returns è¿”å›ä¸€ä¸ª Promiseï¼Œè§£æä¸ºå¤„ç†åçš„ JSON æ•°æ®
+ */
+export const decompressAndReadJson = function (url, cacheDir, fileDir) {
+  const lastIndex = url.lastIndexOf('/');
+  const result = url.substring(lastIndex + 1);
+  let isDotLottiePath = url.endsWith('.lottie');
+  let inFile = `${cacheDir}/${result}`;
+  let outFile = fileDir;
+  let options = {
+    level: zlib.CompressLevel.COMPRESS_LEVEL_DEFAULT_COMPRESSION,
+    memLevel: zlib.MemLevel.MEM_LEVEL_MAX,
+    strategy: zlib.CompressStrategy.COMPRESS_STRATEGY_DEFAULT_STRATEGY,
+  };
+  return new Promise((resolve, reject) => {
+    zlib.decompressFile(inFile, outFile, options).then((data) => {
+      // è§£å‹å®Œæˆä¹‹åè¯»å– json æ•°æ®
+      if (isHaveDirectory(fileDir, isDotLottiePath)) {
+        let newFileDir = isHaveDirectory(fileDir, isDotLottiePath);
+        moveImages(fileDir, newFileDir);
+        moveJson(fileDir, newFileDir);
+        let zipData = readJson(url, fileDir);
+        // ä¿®æ”¹uè·¯å¾„
+        let newZipData = handleZipAssets(zipData, fileDir);
+        resolve(newZipData);
+      } else {
+        let zipData = readJson(url, fileDir);
+        // ä¿®æ”¹uè·¯å¾„
+        let newZipData = handleZipAssets(zipData, fileDir);
+        resolve(newZipData);
+      }
+    }).catch((errData) => {
+      reject(errData);
+    });
+  });
+};
+
+/**
+ * è¯»å–å¹¶è§£æ JSON æ–‡ä»¶
+ *
+ * @param url - æ–‡ä»¶çš„ URL åœ°å€
+ * @param readPath - è¯»å–è·¯å¾„
+ * @param errCallBack - é”™è¯¯å›è°ƒå‡½æ•°
+ * @returns è¿”å›è§£æåçš„ JSON å¯¹è±¡ï¼Œå¦‚æœæ²¡æœ‰è§£ææˆåŠŸåˆ™è¿”å› undefined
+ */
+export const readJson = function (url, readPath, errCallBack) {
+  try {
+    let textDecoderOptions = {
+      fatal: false,
+      ignoreBOM : true,
+    };
+    let resStr = util.TextDecoder.create('utf-8', textDecoderOptions);
+    let existResult = isCacheExist(url, readPath);
+    if (existResult?.isExist) {
+      let arrayBuffer = readFileSync(existResult.filePath);
+      // è§£ç çš„jsonæ•°æ®
+      let lottieStr = resStr.decodeToString(new Uint8Array(arrayBuffer));
+      return JSON.parse(lottieStr);
+    }
+    return undefined;
+  } catch (err) {
+    LogUtil.error(`Method readJson err: ${JSON.stringify(err)}`);
+    if (errCallBack) {
+      errCallBack('error', err);
+    }
+    return undefined;
+  }
+};
+
+/**
+ * æ£€æŸ¥æŒ‡å®š URL å¯¹åº”çš„æ–‡ä»¶æ˜¯å¦å­˜åœ¨äºç¼“å­˜ä¸­
+ *
+ * @param url - æ–‡ä»¶çš„ URL åœ°å€
+ * @param readPath - è¯»å–è·¯å¾„
+ * @returns è¿”å›ä¸€ä¸ªåŒ…å«æ˜¯å¦å­˜åœ¨æ–‡ä»¶å’Œæ–‡ä»¶è·¯å¾„çš„å¯¹è±¡ï¼Œå¦‚æœå‡ºé”™åˆ™è¿”å› undefined
+ */
+export const isCacheExist = function (url, readPath) {
+  try {
+    const lastIndex = url.lastIndexOf('/');
+    const result = url.substring(lastIndex + 1); // æœ€åä¸€ä¸ªæ–œæ åçš„å­—ç¬¦ä¸²  `${readPath}/${filterJson(readPath, url.endsWith('.lottie'))}`
+    // é€šè¿‡æ²™ç®±ä¸­ä¸‹è½½æˆ–è€…è§£å‹çš„æ–‡ä»¶åæ¥æ‰¾åˆ°æ–‡ä»¶æ‰€åœ¨è·¯å¾„
+    let filePath = hasSuffix(url, ['.json', '.js']) ? `${readPath}/${result}` :
+      `${readPath}/${filterJson(readPath, url.endsWith('.lottie'))}`;
+    // åŒæ­¥æ–¹æ³•åˆ¤æ–­æ²™ç®±é‡Œçš„æ–‡ä»¶æ˜¯å¦å­˜åœ¨
+    let isExist = isSandboxFileExist(filePath);
+    return {
+      isExist,
+      filePath,
+    };
+  } catch (err) {
+    LogUtil.error(`Method isCacheExist err: ${JSON.stringify(err)}`);
+    return undefined;
+  }
+};
+
+/**
+ * æ£€æŸ¥æŒ‡å®šè·¯å¾„ä¸‹æ˜¯å¦å­˜åœ¨å›¾ç‰‡æ–‡ä»¶
+ *
+ * @param way - ç›®æ ‡è·¯å¾„
+ * @returns è¿”å›ä¸€ä¸ªå¸ƒå°”å€¼ï¼Œè¡¨ç¤ºæ˜¯å¦å­˜åœ¨å›¾ç‰‡æ–‡ä»¶ï¼Œå¦‚æœå‡ºé”™åˆ™è¿”å› undefined
+ */
+export const isHaveImg = function (way) {
+  try {
+    let imgFiles = listFileSync(way, ['.png', '.jpg', '.jpeg']);
+    return imgFiles.some(item => {
+      return item.endsWith('.png') || item.endsWith('.jpg') || item.endsWith('.jpeg');
+    });
+  } catch (err) {
+    LogUtil.error(`Method isCacheExist err: ${JSON.stringify(err)}`);
+    return undefined;
+  }
+};
+
+
+/**
+ * æ£€æŸ¥URLæ˜¯å¦ä»¥æŒ‡å®šçš„åç¼€ç»“å°¾
+ *
+ * @param url - éœ€è¦æ£€æŸ¥çš„URLå­—ç¬¦ä¸²
+ * @param suffixes - å…è®¸çš„æ–‡ä»¶åç¼€æ•°ç»„ï¼ˆå¦‚['.json', '.js']ï¼‰
+ * @returns å¦‚æœURLä»¥æŒ‡å®šåç¼€ä¹‹ä¸€ç»“å°¾åˆ™è¿”å›trueï¼Œå¦åˆ™è¿”å›false
+ */
+const hasSuffix = function (url, suffixes) {
+  const lastDotIndex = url.lastIndexOf('.');
+  return lastDotIndex !== -1 && lastDotIndex < url.length - 1 && suffixes.includes(url.substring(lastDotIndex));
+};
+
+
+/**
+ * æ ¹æ®åŠ¨ç”»çš„ path/uri æ¨å¯¼å›¾ç‰‡èµ„æºåœ¨æ²™ç®±ä¸­çš„ç›¸å¯¹å­˜æ”¾ç›®å½•ï¼ˆç›¸å¯¹ filesDirï¼Œå«å°¾æ–œæ ï¼‰
+ * å¤ç”¨ createFilesDir çš„ç›®å½•æ´¾ç”Ÿè§„åˆ™ï¼Œä¿è¯å›¾ç‰‡ç›®å½•ä¸ json ç›®å½•ä¸€è‡´ï¼Œ
+ * ä»è€Œé¿å…ä¸åŒåŠ¨ç”»çš„åŒåå›¾ç‰‡ç»Ÿä¸€å­˜æ”¾åœ¨ loadImages ä¸‹è¢«ç›¸äº’è¦†ç›–ã€‚
+ * æœªæä¾› path/uri æ—¶å›é€€åˆ°å…±äº«ç›®å½• lottie/loadImages/ï¼ˆå…¼å®¹ç›´æ¥ä¼ å…¥ animationData çš„åœºæ™¯ï¼‰
+ *
+ * @param {string} [uriOrPath] - åŠ¨ç”»çš„ path æˆ– uri
+ * @returns {string} ç›¸å¯¹ filesDir çš„ç›®å½•è·¯å¾„ï¼ˆå«å°¾æ–œæ ï¼‰ï¼Œç”¨äº lottie èµ„æºçš„ item.u
+ */
+const resolveImageRelPath = function (uriOrPath) {
+  if (!uriOrPath) {
+    return 'lottie/loadImages/';
+  }
+  const parts = String(uriOrPath).split('/').filter(Boolean);
+  const fileNameWithExtension = parts.pop() || '';
+  const fileName = fileNameWithExtension.replace(/\.(?:zip|json|lottie)$/i, '');
+  let relativePath = '';
+  if (parts.length >= 2) {
+    relativePath = parts.slice(-2).join('/');
+  } else if (parts.length === 1) {
+    [relativePath] = parts;
+  }
+  return `lottie${relativePath ? `/${relativePath}` : ''}/${fileName}/`;
+};
+
+/**
+ * æ ¹æ®åŠ¨ç”»çš„ path/uri è§£æå›¾ç‰‡èµ„æºåœ¨æ²™ç®±ä¸­çš„ç»å¯¹å­˜æ”¾ç›®å½•
+ * ä¸ resolveImageRelPath æ´¾ç”Ÿè§„åˆ™ä¿æŒä¸€è‡´
+ *
+ * @param {string} [uriOrPath] - åŠ¨ç”»çš„ path æˆ– uri
+ * @returns {string} æ²™ç®±ä¸­çš„ç»å¯¹ç›®å½•è·¯å¾„
+ */
+export const resolveImageDir = function (uriOrPath) {
+  const contextFilesDir = getContext()?.filesDir || '';
+  const relPath = resolveImageRelPath(uriOrPath);
+  return `${contextFilesDir}/${relPath.replace(/\/$/, '')}`;
+};
+
+/**
+ * å¤„ç† Lottie åŠ¨ç”»æ•°æ®ä¸­çš„èµ„æºè·¯å¾„
+ *
+ * @param lottieData - Lottie åŠ¨ç”»æ•°æ®å¯¹è±¡
+ * @param {string} [uriOrPath] - åŠ¨ç”»çš„ path æˆ– uriï¼Œç”¨äºæ´¾ç”Ÿç‹¬ç«‹çš„å›¾ç‰‡å­˜æ”¾ç›®å½•
+ * @returns è¿”å›å¤„ç†åçš„ Lottie åŠ¨ç”»æ•°æ®å¯¹è±¡
+ */
+export const handleAssets = function (lottieData, uriOrPath) {
+  const imgRelPath = resolveImageRelPath(uriOrPath);
+  let updatedAssets = lottieData?.assets?.map((item, index) => {
+    if (item.id && item.p && item.p.startsWith('http')) {
+      item.p = `${item.id}.png`;
+      if (!item.u) {
+        item.u = imgRelPath;
+        item.e = 0;
+      }
+    }
+    return item;
+  });
+  if (lottieData) {
+    lottieData.assets = updatedAssets;
+  }
+  return lottieData;
+};
+
+/**
+ * å¤„ç† ZIP å‹ç¼©åŒ…ä¸­çš„ Lottie åŠ¨ç”»èµ„æºè·¯å¾„
+ *
+ * @param lottieData - Lottie åŠ¨ç”»æ•°æ®å¯¹è±¡
+ * @param zipRoute - ZIP æ–‡ä»¶çš„è·¯å¾„
+ * @returns è¿”å›å¤„ç†åçš„ Lottie åŠ¨ç”»æ•°æ®å¯¹è±¡
+ */
+export const handleZipAssets = function (lottieData, zipRoute) {
+  let lastPartStr = `/${zipRoute.split('/files/')[1]}`;
+
+  // ä¿®æ”¹uè·¯å¾„
+  let updatedZipAssets = lottieData?.assets?.map((item, index) => {
+    if (item.id && item.u) {
+      item.u = `${lastPartStr}/images/`;
+    }
+    return item;
+  });
+  if (lottieData) {
+    lottieData.assets = updatedZipAssets;
+  }
+  return lottieData;
+};
+
+/**
+ * åˆ›å»ºæ–‡ä»¶çš„ç›®å½•ç»“æ„
+ *
+ * @param url - æ–‡ä»¶çš„ URL åœ°å€
+ * @returns è¿”å›ä¸€ä¸ªåŒ…å«æ–‡ä»¶åå’Œå®Œæ•´è·¯å¾„çš„å¯¹è±¡
+ */
+export const createFilesDir = function(url) {
+  // æå–è·¯å¾„å„éƒ¨åˆ†å¹¶è¿‡æ»¤ç©ºå€¼
+  const parts = url.split('/').filter(Boolean);
+
+  // è·å–æ–‡ä»¶åï¼ˆç§»é™¤æœ€åä¸€éƒ¨åˆ†å¹¶å¤„ç†æ‰©å±•åï¼‰
+  const fileNameWithExtension = parts.pop() || '';
+  const fileName = fileNameWithExtension.replace(/\.(?:zip|json|lottie)$/i, '');
+
+  // æ„å»ºç›®å½•è·¯å¾„
+  const contextFilesDir = getContext()?.filesDir || '';
+
+  // æ ¹æ®ç›®å½•å±‚çº§æ„å»ºç›¸å¯¹è·¯å¾„
+  let relativePath = '';
+  if (parts.length >= 2) {
+    // å–å€’æ•°ä¸¤ä¸ªç›®å½•
+    relativePath = parts.slice(-2).join('/');
+  } else if (parts.length === 1) {
+    // åªæœ‰ä¸€ä¸ªç›®å½•
+    [relativePath] = parts;
+  }
+  // æ„å»ºå®Œæ•´è·¯å¾„
+  const fullPath = `${contextFilesDir}/lottie${relativePath ? `/${relativePath}` : ''}/${fileName}`;
+
+  // åˆ›å»ºç›®å½•
+  mkdirSync(fullPath, true);
+
+  return {
+    dataName: fileNameWithExtension,
+    route: fullPath,
+  };
+};
+
+/**
+ * åˆ›å»ºç”¨äºåŠ è½½å›¾ç‰‡çš„ç›®å½•
+ * ä¼ å…¥ path/uri æ—¶æŒ‰åŠ¨ç”»ç»´åº¦æ´¾ç”Ÿç‹¬ç«‹ç›®å½•ï¼Œé¿å…ä¸åŒåŠ¨ç”»åŒåå›¾ç‰‡äº’ç›¸è¦†ç›–ï¼›
+ * æœªä¼ å…¥æ—¶å›é€€åˆ°å…±äº«ç›®å½• lottie/loadImages
+ * @param {string} [uriOrPath] - åŠ¨ç”»çš„ path æˆ– uri
+ * @returns è¿”å›åˆ›å»ºçš„å›¾ç‰‡ç›®å½•è·¯å¾„
+ */
+export const createImageFilesDir = function (uriOrPath) {
+  let dirImgPath = resolveImageDir(uriOrPath);
+  mkdirSync(dirImgPath, true);
+  return dirImgPath;
+};
+
+/**
+ * åˆå¹¶å¤šä¸ª ArrayBuffer å¯¹è±¡ä¸ºä¸€ä¸ªæ–°çš„ ArrayBuffer
+ *
+ * @param arrayBuffers - è¦åˆå¹¶çš„ ArrayBuffer æ•°ç»„
+ * @returns è¿”å›åˆå¹¶åçš„ ArrayBuffer
+ */
+export const combineArrayBuffers = function (arrayBuffers) {
+  // è®¡ç®—å¤šä¸ªArrayBufferçš„æ€»å­—èŠ‚å¤§å°
+  let totalByteLength = 0;
+  for (const arrayBuffer of arrayBuffers) {
+    totalByteLength += arrayBuffer.byteLength;
+  }
+  // åˆ›å»ºä¸€ä¸ªæ–°çš„ArrayBuffer
+  const combinedArrayBuffer = new ArrayBuffer(totalByteLength);
+  // åˆ›å»ºä¸€ä¸ªUint8Arrayæ¥æ“ä½œæ–°çš„ArrayBuffer
+  const combinedUint8Array = new Uint8Array(combinedArrayBuffer);
+  // ä¾æ¬¡å¤åˆ¶æ¯ä¸ªArrayBufferçš„å†…å®¹åˆ°æ–°çš„ArrayBufferä¸­
+  let offset = 0;
+  for (const arrayBuffer of arrayBuffers) {
+    const sourceUint8Array = new Uint8Array(arrayBuffer);
+    combinedUint8Array.set(sourceUint8Array, offset);
+    offset += sourceUint8Array.length;
+  }
+  return combinedArrayBuffer;
+};
+
+/**
+ * æ£€æŸ¥ç»™å®šçš„ URI æ˜¯å¦ä¸ºJSONæ–‡ä»¶
+ *
+ * @param uri - è¦æ£€æŸ¥çš„æ–‡ä»¶ URI
+ * @returns è¿”å›ä¸€ä¸ªå¸ƒå°”å€¼ï¼Œè¡¨ç¤º URI æ˜¯å¦ä»¥ .json æˆ– .js ç»“å°¾
+ */
+export const isJsonFile = function (uri) {
+  return uri.endsWith('.json') || uri.endsWith('.js');
+};
+
+/**
+ * æ£€æŸ¥ç»™å®šçš„ URI æ˜¯å¦ä¸ºå‹ç¼©æ–‡ä»¶æˆ– Lottie åŠ¨ç”»æ–‡ä»¶
+ * @param uri - è¦æ£€æŸ¥çš„æ–‡ä»¶ URI
+ * @returns è¿”å›ä¸€ä¸ªå¸ƒå°”å€¼ï¼Œè¡¨ç¤º URI æ˜¯å¦ä»¥ .zip æˆ– .lottie ç»“å°¾
+ */
+export const isCompressdFile = function (uri) {
+  return uri.endsWith('.zip') || uri.endsWith('.lottie');
+};
+
+/**
+ * æ£€æŸ¥ç»™å®šçš„èµ„æºæ•°ç»„ä¸­æ˜¯å¦å­˜åœ¨ç½‘ç»œèµ„æº
+ *
+ * @param assets - èµ„æºæ•°ç»„ï¼Œæ¯ä¸ªèµ„æºå¯¹è±¡åŒ…å«å±æ€§ p
+ * @returns è¿”å›ä¸€ä¸ªå¸ƒå°”å€¼ï¼Œè¡¨ç¤ºèµ„æºæ•°ç»„ä¸­æ˜¯å¦å­˜åœ¨ä»¥ 'http' å¼€å¤´çš„ç½‘ç»œèµ„æº
+ */
+export const isExistNetworkAssets = function (assets) {
+  return assets?.some((item) => {
+    return item.p && item.p.startsWith('http');
+  });
+};
+ÔrF•­@ohos.file.fsª@ohos.utilª@ohos.zlibª./FileUtil©./LogUtilÔrG—ªassertions¨external¢id¤meta±moduleSideEffectsªresolvedByµsyntheticNamedExportsAÃÙ~ hvigor_ignore_C:_workspace_env_devecostudio_5.0_devEcoStudio_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.file.fs.d.tsAÃªoh-resolveÂGAÃÙ{ hvigor_ignore_C:_workspace_env_devecostudio_5.0_devEcoStudio_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.util.d.tsAÃªoh-resolveÂGAÃÙ{ hvigor_ignore_C:_workspace_env_devecostudio_5.0_devEcoStudio_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.zlib.d.tsAÃªoh-resolveÂGAÂÙ‘C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\FileUtil.jsAÃªoh-resolveÂGAÂÙC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\LogUtil.jsAÃªoh-resolveÂ‘ÔrH’§missing¦pluginÃ¦genAbcÂÔ  ÔrI”²dynamicImportCache¹exportAllDeclarationCache»exportNamedDeclarationCache«importCacheÔrJ–¤type¥start£end«declarationªspecifiers¦source¶ExportNamedDeclarationÍ¬ÍjÔrK•¤type¥start£end¬declarations¤kind³VariableDeclarationÍ³Íj‘ÔrL•¤type¥start£end¢id¤init²VariableDeclaratorÍ¹ÍiÔrM”¤type¥start£end¤nameªIdentifierÍ¹ÍÎµdecompressAndReadJsonÔrN™¤type¥start£end¢idªexpression©generator¥async¦params¤body²FunctionExpressionÍÑÍiÀÂÂÂ“MªIdentifierÍÛÍŞ£urlMªIdentifierÍàÍè¨cacheDirMªIdentifierÍêÍñ§fileDirÔrO”¤type¥start£end¤body®BlockStatementÍóÍi—K³VariableDeclarationÍ÷Í‘L²VariableDeclaratorÍıÍMªIdentifierÍıÍ©lastIndexÔrP–¤type¥start£end¦callee©arguments¨optional®CallExpressionÍ	ÍÔrQ—¤type¥start£end¦object¨property¨computed¨optional°MemberExpressionÍ	ÍMªIdentifierÍ	Í£urlMªIdentifierÍÍ«lastIndexOfÂÂ‘ÔrR•¤type¥start£end¥value£raw§LiteralÍÍ¡/£'/'Â¥constK³VariableDeclarationÍ!ÍM‘L²VariableDeclaratorÍ'ÍLMªIdentifierÍ'Í-¦resultP®CallExpressionÍ0ÍLQ°MemberExpressionÍ0Í=MªIdentifierÍ0Í3£urlMªIdentifierÍ4Í=©substringÂÂ‘ÔrS–¤type¥start£end¤left¨operator¥right°BinaryExpressionÍ>ÍKMªIdentifierÍ>ÍG©lastIndex¡+R§LiteralÍJÍK¡1Â¥constK³VariableDeclarationÍPÍ~‘L²VariableDeclaratorÍTÍ}MªIdentifierÍTÍc¯isDotLottiePathP®CallExpressionÍfÍ}Q°MemberExpressionÍfÍrMªIdentifierÍfÍi£urlMªIdentifierÍjÍr¨endsWithÂÂ‘R§LiteralÍsÍ|§.lottie©'.lottie'Â£letK³VariableDeclarationÍÍ¦‘L²VariableDeclaratorÍ…Í¥MªIdentifierÍ…Í‹¦inFileÔrT•¤type¥start£end«expressions¦quasis¯TemplateLiteralÍÍ¥’MªIdentifierÍ‘Í™¨cacheDirMªIdentifierÍÍ£¦result“ÔrU•¤type¥start£end¥value¤tail¯TemplateElementÍÍÔrV’£raw¦cooked  ÂU¯TemplateElementÍšÍ›V¡/¡/ÂU¯TemplateElementÍ¤Í¤V  Ã£letK³VariableDeclarationÍ©Í¿‘L²VariableDeclaratorÍ­Í¾MªIdentifierÍ­Í´§outFileMªIdentifierÍ·Í¾§fileDir£letK³VariableDeclarationÍÂÍ‹‘L²VariableDeclaratorÍÆÍŠMªIdentifierÍÆÍÍ§optionsÔrW”¤type¥start£endªproperties°ObjectExpressionÍĞÍŠ“ÔrX™¤type¥start£end¦method©shorthand¨computed£key¥value¤kind¨PropertyÍÖÍÂÂÂMªIdentifierÍÖÍÛ¥levelQ°MemberExpressionÍİÍQ°MemberExpressionÍİÍïMªIdentifierÍİÍá¤zlibMªIdentifierÍâÍï­CompressLevelÂÂMªIdentifierÍğÍÙ"COMPRESS_LEVEL_DEFAULT_COMPRESSIONÂÂ¤initX¨PropertyÍÍ=ÂÂÂMªIdentifierÍÍ ¨memLevelQ°MemberExpressionÍ"Í=Q°MemberExpressionÍ"Í/MªIdentifierÍ"Í&¤zlibMªIdentifierÍ'Í/¨MemLevelÂÂMªIdentifierÍ0Í=­MEM_LEVEL_MAXÂÂ¤initX¨PropertyÍCÍ…ÂÂÂMªIdentifierÍCÍK¨strategyQ°MemberExpressionÍMÍ…Q°MemberExpressionÍMÍbMªIdentifierÍMÍQ¤zlibMªIdentifierÍRÍb°CompressStrategyÂÂMªIdentifierÍcÍ…Ù"COMPRESS_STRATEGY_DEFAULT_STRATEGYÂÂ¤init£letÔrY”¤type¥start£end¨argument¯ReturnStatementÍÍgÔrZ•¤type¥start£end¦callee©arguments­NewExpressionÍ•ÍfMªIdentifierÍ™Í §Promise‘N·ArrowFunctionExpressionÍ¡ÍeÀÂÂÂ’MªIdentifierÍ¢Í©§resolveMªIdentifierÍ«Í±¦rejectO®BlockStatementÍ¶Íe‘Ôr[”¤type¥start£endªexpression³ExpressionStatementÍ¼ÍaP®CallExpressionÍ¼Í`Q°MemberExpressionÍ¼Í3P®CallExpressionÍ¼Í-Q°MemberExpressionÍ¼ÍîP®CallExpressionÍ¼ÍéQ°MemberExpressionÍ¼ÍÏMªIdentifierÍ¼ÍÀ¤zlibMªIdentifierÍÁÍÏ®decompressFileÂÂ“MªIdentifierÍĞÍÖ¦inFileMªIdentifierÍØÍß§outFileMªIdentifierÍáÍè§optionsÂMªIdentifierÍêÍî¤thenÂÂ‘N·ArrowFunctionExpressionÍïÍ,ÀÂÂÂ‘MªIdentifierÍğÍô¤dataO®BlockStatementÍùÍ,‘Ôr\–¤type¥start£end¤testªconsequent©alternate«IfStatementÍÍ&P®CallExpressionÍÍHMªIdentifierÍÍ.¯isHaveDirectory’MªIdentifierÍ/Í6§fileDirMªIdentifierÍ8ÍG¯isDotLottiePathÂO®BlockStatementÍJÍ–K³VariableDeclarationÍTÍ‘L²VariableDeclaratorÍXÍMªIdentifierÍXÍbªnewFileDirP®CallExpressionÍeÍMªIdentifierÍeÍt¯isHaveDirectory’MªIdentifierÍuÍ|§fileDirMªIdentifierÍ~Í¯isDotLottiePathÂ£let[³ExpressionStatementÍ˜Í¸P®CallExpressionÍ˜Í·MªIdentifierÍ˜Í¢ªmoveImages’MªIdentifierÍ£Íª§fileDirMªIdentifierÍ¬Í¶ªnewFileDirÂ[³ExpressionStatementÍÁÍßP®CallExpressionÍÁÍŞMªIdentifierÍÁÍÉ¨moveJson’MªIdentifierÍÊÍÑ§fileDirMªIdentifierÍÓÍİªnewFileDirÂK³VariableDeclarationÍèÍ‘L²VariableDeclaratorÍìÍMªIdentifierÍìÍó§zipDataP®CallExpressionÍöÍMªIdentifierÍöÍş¨readJson’MªIdentifierÍÿÍ£urlMªIdentifierÍÍ§fileDirÂ£letK³VariableDeclarationÍ'ÍZ‘L²VariableDeclaratorÍ+ÍYMªIdentifierÍ+Í5ªnewZipDataP®CallExpressionÍ8ÍYMªIdentifierÍ8ÍG¯handleZipAssets’MªIdentifierÍHÍO§zipDataMªIdentifierÍQÍX§fileDirÂ£let[³ExpressionStatementÍcÍwP®CallExpressionÍcÍvMªIdentifierÍcÍj§resolve‘MªIdentifierÍkÍuªnewZipDataÂO®BlockStatementÍ…Í&“K³VariableDeclarationÍÍ´‘L²VariableDeclaratorÍ“Í³MªIdentifierÍ“Íš§zipDataP®CallExpressionÍÍ³MªIdentifierÍÍ¥¨readJson’MªIdentifierÍ¦Í©£urlMªIdentifierÍ«Í²§fileDirÂ£letK³VariableDeclarationÍÎÍ‘L²VariableDeclaratorÍÒÍ MªIdentifierÍÒÍÜªnewZipDataP®CallExpressionÍßÍ MªIdentifierÍßÍî¯handleZipAssets’MªIdentifierÍïÍö§zipDataMªIdentifierÍøÍÿ§fileDirÂ£let[³ExpressionStatementÍ
+ÍP®CallExpressionÍ
+ÍMªIdentifierÍ
+Í§resolve‘MªIdentifierÍÍªnewZipDataÂÂMªIdentifierÍ.Í3¥catchÂÂ‘N·ArrowFunctionExpressionÍ4Í_ÀÂÂÂ‘MªIdentifierÍ5Í<§errDataO®BlockStatementÍAÍ_‘[³ExpressionStatementÍIÍYP®CallExpressionÍIÍXMªIdentifierÍIÍO¦reject‘MªIdentifierÍPÍW§errDataÂÂ¥constÀJ¶ExportNamedDeclarationÍÍÈK³VariableDeclarationÍÍÈ‘L²VariableDeclaratorÍÍÇMªIdentifierÍÍ"¨readJsonN²FunctionExpressionÍ%ÍÇÀÂÂÂ“MªIdentifierÍ/Í2£urlMªIdentifierÍ4Í<¨readPathMªIdentifierÍ>ÍI«errCallBackO®BlockStatementÍKÍÇ‘Ôr]–¤type¥start£end¥block§handler©finalizer¬TryStatementÍOÍÅO®BlockStatementÍSÍ•K³VariableDeclarationÍYÍ¦‘L²VariableDeclaratorÍ]Í¥MªIdentifierÍ]Ío²textDecoderOptionsW°ObjectExpressionÍrÍ¥’X¨PropertyÍzÍ†ÂÂÂMªIdentifierÍzÍ¥fatalR§LiteralÍÍ†Â¥false¤initX¨PropertyÍÍÂÂÂMªIdentifierÍÍ—©ignoreBOMR§LiteralÍšÍÃ¤true¤init£letK³VariableDeclarationÍ«Íí‘L²VariableDeclaratorÍ¯ÍìMªIdentifierÍ¯Íµ¦resStrP®CallExpressionÍ¸ÍìQ°MemberExpressionÍ¸ÍÏQ°MemberExpressionÍ¸ÍÈMªIdentifierÍ¸Í¼¤utilMªIdentifierÍ½ÍÈ«TextDecoderÂÂMªIdentifierÍÉÍÏ¦createÂÂ’R§LiteralÍĞÍ×¥utf-8§'utf-8'MªIdentifierÍÙÍë²textDecoderOptionsÂ£letK³VariableDeclarationÍòÍ ‘L²VariableDeclaratorÍöÍMªIdentifierÍöÍ«existResultP®CallExpressionÍÍMªIdentifierÍÍ¬isCacheExist’MªIdentifierÍÍ£urlMªIdentifierÍÍ¨readPathÂ£let\«IfStatementÍ%Í[¯ChainExpressionÍ)Í=Q°MemberExpressionÍ)Í=MªIdentifierÍ)Í4«existResultMªIdentifierÍ6Í=§isExistÂÃO®BlockStatementÍ?Í“K³VariableDeclarationÍGÍ|‘L²VariableDeclaratorÍKÍ{MªIdentifierÍKÍV«arrayBufferP®CallExpressionÍYÍ{MªIdentifierÍYÍe¬readFileSync‘Q°MemberExpressionÍfÍzMªIdentifierÍfÍq«existResultMªIdentifierÍrÍz¨filePathÂÂÂ£letK³VariableDeclarationÍ–ÍÙ‘L²VariableDeclaratorÍšÍØMªIdentifierÍšÍ£©lottieStrP®CallExpressionÍ¦ÍØQ°MemberExpressionÍ¦Í»MªIdentifierÍ¦Í¬¦resStrMªIdentifierÍ­Í»®decodeToStringÂÂ‘Z­NewExpressionÍ¼Í×MªIdentifierÍÀÍÊªUint8Array‘MªIdentifierÍËÍÖ«arrayBufferÂ£letY¯ReturnStatementÍàÍıP®CallExpressionÍçÍüQ°MemberExpressionÍçÍñMªIdentifierÍçÍë¤JSONMªIdentifierÍìÍñ¥parseÂÂ‘MªIdentifierÍòÍû©lottieStrÂÀY¯ReturnStatementÍÍMªIdentifierÍÍ©undefinedÔr^•¤type¥start£end¥param¤body«CatchClauseÍÍÅMªIdentifierÍ%Í(£errO®BlockStatementÍ*ÍÅ“[³ExpressionStatementÍ0ÍmP®CallExpressionÍ0ÍlQ°MemberExpressionÍ0Í=MªIdentifierÍ0Í7§LogUtilMªIdentifierÍ8Í=¥errorÂÂ‘T¯TemplateLiteralÍ>Ík‘P®CallExpressionÍVÍiQ°MemberExpressionÍVÍdMªIdentifierÍVÍZ¤JSONMªIdentifierÍ[Íd©stringifyÂÂ‘MªIdentifierÍeÍh£errÂ’U¯TemplateElementÍ?ÍTVµMethod readJson err: µMethod readJson err: ÂU¯TemplateElementÍjÍjV  ÃÂ\«IfStatementÍrÍ«MªIdentifierÍvÍ«errCallBackO®BlockStatementÍƒÍ«‘[³ExpressionStatementÍ‹Í¥P®CallExpressionÍ‹Í¤MªIdentifierÍ‹Í–«errCallBack’R§LiteralÍ—Í¥error§'error'MªIdentifierÍ Í££errÂÀY¯ReturnStatementÍ°ÍÁMªIdentifierÍ·ÍÀ©undefinedÀ¥constÀJ¶ExportNamedDeclarationÍWÍçK³VariableDeclarationÍ^Íç‘L²VariableDeclaratorÍdÍæMªIdentifierÍdÍp¬isCacheExistN²FunctionExpressionÍsÍæÀÂÂÂ’MªIdentifierÍ}Í€£urlMªIdentifierÍ‚ÍŠ¨readPathO®BlockStatementÍŒÍæ‘]¬TryStatementÍÍäO®BlockStatementÍ”Ív•K³VariableDeclarationÍšÍÁ‘L²VariableDeclaratorÍ ÍÀMªIdentifierÍ Í©©lastIndexP®CallExpressionÍ¬ÍÀQ°MemberExpressionÍ¬Í»MªIdentifierÍ¬Í¯£urlMªIdentifierÍ°Í»«lastIndexOfÂÂ‘R§LiteralÍ¼Í¿¡/£'/'Â¥constK³VariableDeclarationÍÆÍò‘L²VariableDeclaratorÍÌÍñMªIdentifierÍÌÍÒ¦resultP®CallExpressionÍÕÍñQ°MemberExpressionÍÕÍâMªIdentifierÍÕÍØ£urlMªIdentifierÍÙÍâ©substringÂÂ‘S°BinaryExpressionÍãÍğMªIdentifierÍãÍì©lastIndex¡+R§LiteralÍïÍğ¡1Â¥constK³VariableDeclarationÍfÍ÷‘L²VariableDeclaratorÍjÍöMªIdentifierÍjÍr¨filePath\µConditionalExpressionÍuÍöP®CallExpressionÍuÍ•MªIdentifierÍuÍ~©hasSuffix’MªIdentifierÍÍ‚£urlÔr_”¤type¥start£end¨elements¯ArrayExpressionÍ„Í”’R§LiteralÍ…ÍŒ¥.json§'.json'R§LiteralÍÍ“£.js¥'.js'ÂT¯TemplateLiteralÍ˜Í¯’MªIdentifierÍ›Í£¨readPathMªIdentifierÍ§Í­¦result“U¯TemplateElementÍ™Í™V  ÂU¯TemplateElementÍ¤Í¥V¡/¡/ÂU¯TemplateElementÍ®Í®V  ÃT¯TemplateLiteralÍ¸Íö’MªIdentifierÍ»ÍÃ¨readPathP®CallExpressionÍÇÍôMªIdentifierÍÇÍÑªfilterJson’MªIdentifierÍÒÍÚ¨readPathP®CallExpressionÍÜÍóQ°MemberExpressionÍÜÍèMªIdentifierÍÜÍß£urlMªIdentifierÍàÍè¨endsWithÂÂ‘R§LiteralÍéÍò§.lottie©'.lottie'ÂÂ“U¯TemplateElementÍ¹Í¹V  ÂU¯TemplateElementÍÄÍÅV¡/¡/ÂU¯TemplateElementÍõÍõV  Ã£letK³VariableDeclarationÍÍ?‘L²VariableDeclaratorÍÍ>MªIdentifierÍÍ§isExistP®CallExpressionÍ"Í>MªIdentifierÍ"Í4²isSandboxFileExist‘MªIdentifierÍ5Í=¨filePathÂ£letY¯ReturnStatementÍDÍrW°ObjectExpressionÍKÍq’Ôr`™¤type¥start£end¦method©shorthand¨computed£key¤kind¥value¨PropertyÍSÍZÂÃÂMªIdentifierÍSÍZ§isExist¤initMªIdentifierÍSÍZ§isExist`¨PropertyÍbÍjÂÃÂMªIdentifierÍbÍj¨filePath¤initMªIdentifierÍbÍj¨filePath^«CatchClauseÍwÍäMªIdentifierÍ~Í£errO®BlockStatementÍƒÍä’[³ExpressionStatementÍ‰ÍÊP®CallExpressionÍ‰ÍÉQ°MemberExpressionÍ‰Í–MªIdentifierÍ‰Í§LogUtilMªIdentifierÍ‘Í–¥errorÂÂ‘T¯TemplateLiteralÍ—ÍÈ‘P®CallExpressionÍ³ÍÆQ°MemberExpressionÍ³ÍÁMªIdentifierÍ³Í·¤JSONMªIdentifierÍ¸ÍÁ©stringifyÂÂ‘MªIdentifierÍÂÍÅ£errÂ’U¯TemplateElementÍ˜Í±V¹Method isCacheExist err: ¹Method isCacheExist err: ÂU¯TemplateElementÍÇÍÇV  ÃÂY¯ReturnStatementÍÏÍàMªIdentifierÍÖÍß©undefinedÀ¥constÀJ¶ExportNamedDeclarationÍMÍ¶K³VariableDeclarationÍTÍ¶‘L²VariableDeclaratorÍZÍµMªIdentifierÍZÍc©isHaveImgN²FunctionExpressionÍfÍµÀÂÂÂ‘MªIdentifierÍpÍs£wayO®BlockStatementÍuÍµ‘]¬TryStatementÍyÍ³O®BlockStatementÍ}ÍE’K³VariableDeclarationÍƒÍ¿‘L²VariableDeclaratorÍ‡Í¾MªIdentifierÍ‡Í¨imgFilesP®CallExpressionÍ’Í¾MªIdentifierÍ’Í¬listFileSync’MªIdentifierÍŸÍ¢£way_¯ArrayExpressionÍ¤Í½“R§LiteralÍ¥Í«¤.png¦'.png'R§LiteralÍ­Í³¤.jpg¦'.jpg'R§LiteralÍµÍ¼¥.jpeg§'.jpeg'Â£letY¯ReturnStatementÍÄÍAP®CallExpressionÍËÍ@Q°MemberExpressionÍËÍØMªIdentifierÍËÍÓ¨imgFilesMªIdentifierÍÔÍØ¤someÂÂ‘N·ArrowFunctionExpressionÍÙÍ?ÀÂÂÂ‘MªIdentifierÍÙÍİ¤itemO®BlockStatementÍáÍ?‘Y¯ReturnStatementÍéÍ9S±LogicalExpressionÍğÍ8S±LogicalExpressionÍğÍP®CallExpressionÍğÍQ°MemberExpressionÍğÍıMªIdentifierÍğÍô¤itemMªIdentifierÍõÍı¨endsWithÂÂ‘R§LiteralÍşÍ¤.png¦'.png'Â¢||P®CallExpressionÍ	ÍQ°MemberExpressionÍ	ÍMªIdentifierÍ	Í¤itemMªIdentifierÍÍ¨endsWithÂÂ‘R§LiteralÍÍ¤.jpg¦'.jpg'Â¢||P®CallExpressionÍ"Í8Q°MemberExpressionÍ"Í/MªIdentifierÍ"Í&¤itemMªIdentifierÍ'Í/¨endsWithÂÂ‘R§LiteralÍ0Í7¥.jpeg§'.jpeg'ÂÂ^«CatchClauseÍFÍ³MªIdentifierÍMÍP£errO®BlockStatementÍRÍ³’[³ExpressionStatementÍXÍ™P®CallExpressionÍXÍ˜Q°MemberExpressionÍXÍeMªIdentifierÍXÍ_§LogUtilMªIdentifierÍ`Íe¥errorÂÂ‘T¯TemplateLiteralÍfÍ—‘P®CallExpressionÍ‚Í•Q°MemberExpressionÍ‚ÍMªIdentifierÍ‚Í†¤JSONMªIdentifierÍ‡Í©stringifyÂÂ‘MªIdentifierÍ‘Í”£errÂ’U¯TemplateElementÍgÍ€V¹Method isCacheExist err: ¹Method isCacheExist err: ÂU¯TemplateElementÍ–Í–V  ÃÂY¯ReturnStatementÍÍ¯MªIdentifierÍ¥Í®©undefinedÀ¥constÀJ¶ExportNamedDeclarationÍ 4Í!K³VariableDeclarationÍ ;Í!‘L²VariableDeclaratorÍ AÍ!MªIdentifierÍ AÍ P¯resolveImageDirN²FunctionExpressionÍ SÍ!ÀÂÂÂ‘MªIdentifierÍ ]Í f©uriOrPathO®BlockStatementÍ hÍ!“K³VariableDeclarationÍ lÍ ¡‘L²VariableDeclaratorÍ rÍ  MªIdentifierÍ rÍ ¯contextFilesDirS±LogicalExpressionÍ „Í  [¯ChainExpressionÍ „Í šQ°MemberExpressionÍ „Í šP®CallExpressionÍ „Í MªIdentifierÍ „Í ªgetContextÂMªIdentifierÍ ’Í š¨filesDirÂÃ¢||R§LiteralÍ Í   ¢''¥constK³VariableDeclarationÍ ¤Í Ó‘L²VariableDeclaratorÍ ªÍ ÒMªIdentifierÍ ªÍ ±§relPathP®CallExpressionÍ ´Í ÒMªIdentifierÍ ´Í Ç³resolveImageRelPath‘MªIdentifierÍ ÈÍ Ñ©uriOrPathÂ¥constY¯ReturnStatementÍ ÖÍ!T¯TemplateLiteralÍ İÍ!’MªIdentifierÍ àÍ ï¯contextFilesDirP®CallExpressionÍ óÍ!Q°MemberExpressionÍ óÍ!MªIdentifierÍ óÍ ú§relPathMªIdentifierÍ ûÍ!§replaceÂÂ’Ôra–¤type¥start£end¥value£raw¥regex§LiteralÍ!Í!’£\/$ ¥/\/$/Ôrb’§pattern¥flags£\/$ R§LiteralÍ!
+Í! ¢''Â“U¯TemplateElementÍ ŞÍ ŞV  ÂU¯TemplateElementÍ ğÍ ñV¡/¡/ÂU¯TemplateElementÍ!Í!V  Ã¥constÀJ¶ExportNamedDeclarationÍ!¼Í#K³VariableDeclarationÍ!ÃÍ#‘L²VariableDeclaratorÍ!ÉÍ#ŒMªIdentifierÍ!ÉÍ!Õ¬handleAssetsN²FunctionExpressionÍ!ØÍ#ŒÀÂÂÂ’MªIdentifierÍ!âÍ!ìªlottieDataMªIdentifierÍ!îÍ!÷©uriOrPathO®BlockStatementÍ!ùÍ#Œ”K³VariableDeclarationÍ!ıÍ"/‘L²VariableDeclaratorÍ"Í".MªIdentifierÍ"Í"ªimgRelPathP®CallExpressionÍ"Í".MªIdentifierÍ"Í"#³resolveImageRelPath‘MªIdentifierÍ"$Í"-©uriOrPathÂ¥constK³VariableDeclarationÍ"2Í#6‘L²VariableDeclaratorÍ"6Í#5MªIdentifierÍ"6Í"C­updatedAssets[¯ChainExpressionÍ"FÍ#5P®CallExpressionÍ"FÍ#5Q°MemberExpressionÍ"FÍ"]Q°MemberExpressionÍ"FÍ"XMªIdentifierÍ"FÍ"PªlottieDataMªIdentifierÍ"RÍ"X¦assetsÂÃMªIdentifierÍ"ZÍ"]£mapÂÃ‘N·ArrowFunctionExpressionÍ"^Í#4ÀÂÂÂ’MªIdentifierÍ"_Í"c¤itemMªIdentifierÍ"eÍ"j¥indexO®BlockStatementÍ"oÍ#4’\«IfStatementÍ"uÍ#S±LogicalExpressionÍ"yÍ"§S±LogicalExpressionÍ"yÍ"ŠQ°MemberExpressionÍ"yÍ"€MªIdentifierÍ"yÍ"}¤itemMªIdentifierÍ"~Í"€¢idÂÂ¢&&Q°MemberExpressionÍ"„Í"ŠMªIdentifierÍ"„Í"ˆ¤itemMªIdentifierÍ"‰Í"Š¡pÂÂ¢&&P®CallExpressionÍ"Í"§Q°MemberExpressionÍ"Í"ŸQ°MemberExpressionÍ"Í"”MªIdentifierÍ"Í"’¤itemMªIdentifierÍ"“Í"”¡pÂÂMªIdentifierÍ"•Í"ŸªstartsWithÂÂ‘R§LiteralÍ" Í"¦¤http¦'http'ÂO®BlockStatementÍ"©Í#’[³ExpressionStatementÍ"±Í"ËÔrc–¤type¥start£end¨operator¤left¥right´AssignmentExpressionÍ"±Í"Ê¡=Q°MemberExpressionÍ"±Í"·MªIdentifierÍ"±Í"µ¤itemMªIdentifierÍ"¶Í"·¡pÂÂT¯TemplateLiteralÍ"ºÍ"Ê‘Q°MemberExpressionÍ"½Í"ÄMªIdentifierÍ"½Í"Á¤itemMªIdentifierÍ"ÂÍ"Ä¢idÂÂ’U¯TemplateElementÍ"»Í"»V  ÂU¯TemplateElementÍ"ÅÍ"ÉV¤.png¤.pngÃ\«IfStatementÍ"ÒÍ#Ôrd–¤type¥start£end¨operator¦prefix¨argument¯UnaryExpressionÍ"ÖÍ"İ¡!ÃQ°MemberExpressionÍ"×Í"İMªIdentifierÍ"×Í"Û¤itemMªIdentifierÍ"ÜÍ"İ¡uÂÂO®BlockStatementÍ"ßÍ#’[³ExpressionStatementÍ"éÍ"ıc´AssignmentExpressionÍ"éÍ"ü¡=Q°MemberExpressionÍ"éÍ"ïMªIdentifierÍ"éÍ"í¤itemMªIdentifierÍ"îÍ"ï¡uÂÂMªIdentifierÍ"òÍ"üªimgRelPath[³ExpressionStatementÍ#Í#c´AssignmentExpressionÍ#Í#¡=Q°MemberExpressionÍ#Í#MªIdentifierÍ#Í#
+¤itemMªIdentifierÍ#Í#¡eÂÂR§LiteralÍ#Í# ¡0ÀÀY¯ReturnStatementÍ#$Í#0MªIdentifierÍ#+Í#/¤itemÂ£let\«IfStatementÍ#9Í#uMªIdentifierÍ#=Í#GªlottieDataO®BlockStatementÍ#IÍ#u‘[³ExpressionStatementÍ#OÍ#qc´AssignmentExpressionÍ#OÍ#p¡=Q°MemberExpressionÍ#OÍ#`MªIdentifierÍ#OÍ#YªlottieDataMªIdentifierÍ#ZÍ#`¦assetsÂÂMªIdentifierÍ#cÍ#p­updatedAssetsÀY¯ReturnStatementÍ#xÍ#ŠMªIdentifierÍ#Í#‰ªlottieData¥constÀJ¶ExportNamedDeclarationÍ$Í%¢K³VariableDeclarationÍ$$Í%¢‘L²VariableDeclaratorÍ$*Í%¡MªIdentifierÍ$*Í$9¯handleZipAssetsN²FunctionExpressionÍ$<Í%¡ÀÂÂÂ’MªIdentifierÍ$FÍ$PªlottieDataMªIdentifierÍ$RÍ$Z¨zipRouteO®BlockStatementÍ$\Í%¡”K³VariableDeclarationÍ$`Í$•‘L²VariableDeclaratorÍ$dÍ$”MªIdentifierÍ$dÍ$o«lastPartStrT¯TemplateLiteralÍ$rÍ$”‘Q°MemberExpressionÍ$vÍ$’P®CallExpressionÍ$vÍ$Q°MemberExpressionÍ$vÍ$„MªIdentifierÍ$vÍ$~¨zipRouteMªIdentifierÍ$Í$„¥splitÂÂ‘R§LiteralÍ$…Í$§/files/©'/files/'ÂR§LiteralÍ$Í$‘¡1ÃÂ’U¯TemplateElementÍ$sÍ$tV¡/¡/ÂU¯TemplateElementÍ$“Í$“V  Ã£letK³VariableDeclarationÍ$¤Í%H‘L²VariableDeclaratorÍ$¨Í%GMªIdentifierÍ$¨Í$¸°updatedZipAssets[¯ChainExpressionÍ$»Í%GP®CallExpressionÍ$»Í%GQ°MemberExpressionÍ$»Í$ÒQ°MemberExpressionÍ$»Í$ÍMªIdentifierÍ$»Í$ÅªlottieDataMªIdentifierÍ$ÇÍ$Í¦assetsÂÃMªIdentifierÍ$ÏÍ$Ò£mapÂÃ‘N·ArrowFunctionExpressionÍ$ÓÍ%FÀÂÂÂ’MªIdentifierÍ$ÔÍ$Ø¤itemMªIdentifierÍ$ÚÍ$ß¥indexO®BlockStatementÍ$äÍ%F’\«IfStatementÍ$êÍ%1S±LogicalExpressionÍ$îÍ$ÿQ°MemberExpressionÍ$îÍ$õMªIdentifierÍ$îÍ$ò¤itemMªIdentifierÍ$óÍ$õ¢idÂÂ¢&&Q°MemberExpressionÍ$ùÍ$ÿMªIdentifierÍ$ùÍ$ı¤itemMªIdentifierÍ$şÍ$ÿ¡uÂÂO®BlockStatementÍ%Í%1‘[³ExpressionStatementÍ%	Í%+c´AssignmentExpressionÍ%	Í%*¡=Q°MemberExpressionÍ%	Í%MªIdentifierÍ%	Í%¤itemMªIdentifierÍ%Í%¡uÂÂT¯TemplateLiteralÍ%Í%*‘MªIdentifierÍ%Í% «lastPartStr’U¯TemplateElementÍ%Í%V  ÂU¯TemplateElementÍ%!Í%)V¨/images/¨/images/ÃÀY¯ReturnStatementÍ%6Í%BMªIdentifierÍ%=Í%A¤itemÂ£let\«IfStatementÍ%KÍ%ŠMªIdentifierÍ%OÍ%YªlottieDataO®BlockStatementÍ%[Í%Š‘[³ExpressionStatementÍ%aÍ%†c´AssignmentExpressionÍ%aÍ%…¡=Q°MemberExpressionÍ%aÍ%rMªIdentifierÍ%aÍ%kªlottieDataMªIdentifierÍ%lÍ%r¦assetsÂÂMªIdentifierÍ%uÍ%…°updatedZipAssetsÀY¯ReturnStatementÍ%Í%ŸMªIdentifierÍ%”Í%ªlottieData¥constÀJ¶ExportNamedDeclarationÍ%õÍ)K³VariableDeclarationÍ%üÍ)‘L²VariableDeclaratorÍ&Í)MªIdentifierÍ&Í&®createFilesDirN²FunctionExpressionÍ&Í)ÀÂÂÂ‘MªIdentifierÍ&Í&£urlO®BlockStatementÍ&!Í)™K³VariableDeclarationÍ&7Í&d‘L²VariableDeclaratorÍ&=Í&cMªIdentifierÍ&=Í&B¥partsP®CallExpressionÍ&EÍ&cQ°MemberExpressionÍ&EÍ&ZP®CallExpressionÍ&EÍ&SQ°MemberExpressionÍ&EÍ&NMªIdentifierÍ&EÍ&H£urlMªIdentifierÍ&IÍ&N¥splitÂÂ‘R§LiteralÍ&OÍ&R¡/£'/'ÂMªIdentifierÍ&TÍ&Z¦filterÂÂ‘MªIdentifierÍ&[Í&b§BooleanÂ¥constK³VariableDeclarationÍ&‚Í&²‘L²VariableDeclaratorÍ&ˆÍ&±MªIdentifierÍ&ˆÍ&µfileNameWithExtensionS±LogicalExpressionÍ& Í&±P®CallExpressionÍ& Í&«Q°MemberExpressionÍ& Í&©MªIdentifierÍ& Í&¥¥partsMªIdentifierÍ&¦Í&©£popÂÂÂ¢||R§LiteralÍ&¯Í&± ¢''¥constK³VariableDeclarationÍ&µÍ'‘L²VariableDeclaratorÍ&»Í'MªIdentifierÍ&»Í&Ã¨fileNameP®CallExpressionÍ&ÆÍ'Q°MemberExpressionÍ&ÆÍ&ãMªIdentifierÍ&ÆÍ&ÛµfileNameWithExtensionMªIdentifierÍ&ÜÍ&ã§replaceÂÂ’a§LiteralÍ&äÍ&ı’¶\.(?:zip|json|lottie)$¡i¹/\.(?:zip|json|lottie)$/ib¶\.(?:zip|json|lottie)$¡iR§LiteralÍ&ÿÍ' ¢''Â¥constK³VariableDeclarationÍ'Í'H‘L²VariableDeclaratorÍ'Í'GMªIdentifierÍ'Í'(¯contextFilesDirS±LogicalExpressionÍ'+Í'G[¯ChainExpressionÍ'+Í'AQ°MemberExpressionÍ'+Í'AP®CallExpressionÍ'+Í'7MªIdentifierÍ'+Í'5ªgetContextÂMªIdentifierÍ'9Í'A¨filesDirÂÃ¢||R§LiteralÍ'EÍ'G ¢''¥constK³VariableDeclarationÍ'^Í't‘L²VariableDeclaratorÍ'bÍ'sMªIdentifierÍ'bÍ'n¬relativePathR§LiteralÍ'qÍ's ¢''£let\«IfStatementÍ'wÍ(S°BinaryExpressionÍ'{Í'ŒQ°MemberExpressionÍ'{Í'‡MªIdentifierÍ'{Í'€¥partsMªIdentifierÍ'Í'‡¦lengthÂÂ¢>=R§LiteralÍ'‹Í'Œ¡2O®BlockStatementÍ'Í'Ğ‘[³ExpressionStatementÍ'£Í'Ìc´AssignmentExpressionÍ'£Í'Ë¡=MªIdentifierÍ'£Í'¯¬relativePathP®CallExpressionÍ'²Í'ËQ°MemberExpressionÍ'²Í'ÆP®CallExpressionÍ'²Í'ÁQ°MemberExpressionÍ'²Í'½MªIdentifierÍ'²Í'·¥partsMªIdentifierÍ'¸Í'½¥sliceÂÂ‘d¯UnaryExpressionÍ'¾Í'À¡-ÃR§LiteralÍ'¿Í'À¡2ÂMªIdentifierÍ'ÂÍ'Æ¤joinÂÂ‘R§LiteralÍ'ÇÍ'Ê¡/£'/'Â\«IfStatementÍ'ÖÍ(S°BinaryExpressionÍ'ÚÍ'ìQ°MemberExpressionÍ'ÚÍ'æMªIdentifierÍ'ÚÍ'ß¥partsMªIdentifierÍ'àÍ'æ¦lengthÂÂ£===R§LiteralÍ'ëÍ'ì¡1O®BlockStatementÍ'îÍ(‘[³ExpressionStatementÍ(Í(c´AssignmentExpressionÍ(Í(¡=_¬ArrayPatternÍ(Í(‘MªIdentifierÍ(Í(¬relativePathMªIdentifierÍ(Í(¥partsÀK³VariableDeclarationÍ(,Í(‘L²VariableDeclaratorÍ(2Í(MªIdentifierÍ(2Í(:¨fullPathT¯TemplateLiteralÍ(=Í(“MªIdentifierÍ(@Í(O¯contextFilesDir\µConditionalExpressionÍ(YÍ(MªIdentifierÍ(YÍ(e¬relativePathT¯TemplateLiteralÍ(hÍ(z‘MªIdentifierÍ(lÍ(x¬relativePath’U¯TemplateElementÍ(iÍ(jV¡/¡/ÂU¯TemplateElementÍ(yÍ(yV  ÃR§LiteralÍ(}Í( ¢''MªIdentifierÍ(ƒÍ(‹¨fileName”U¯TemplateElementÍ(>Í(>V  ÂU¯TemplateElementÍ(PÍ(WV§/lottie§/lottieÂU¯TemplateElementÍ(€Í(V¡/¡/ÂU¯TemplateElementÍ(ŒÍ(ŒV  Ã¥const[³ExpressionStatementÍ(œÍ(¶P®CallExpressionÍ(œÍ(µMªIdentifierÍ(œÍ(¥©mkdirSync’MªIdentifierÍ(¦Í(®¨fullPathR§LiteralÍ(°Í(´Ã¤trueÂY¯ReturnStatementÍ(ºÍ)W°ObjectExpressionÍ(ÁÍ) ’X¨PropertyÍ(ÇÍ(æÂÂÂMªIdentifierÍ(ÇÍ(Ï¨dataNameMªIdentifierÍ(ÑÍ(æµfileNameWithExtension¤initX¨PropertyÍ(ìÍ(ûÂÂÂMªIdentifierÍ(ìÍ(ñ¥routeMªIdentifierÍ(óÍ(û¨fullPath¤init¥constÀJ¶ExportNamedDeclarationÍ)²Í*QK³VariableDeclarationÍ)¹Í*Q‘L²VariableDeclaratorÍ)¿Í*PMªIdentifierÍ)¿Í)Ò³createImageFilesDirN²FunctionExpressionÍ)ÕÍ*PÀÂÂÂ‘MªIdentifierÍ)ßÍ)è©uriOrPathO®BlockStatementÍ)êÍ*P“K³VariableDeclarationÍ)îÍ*‘L²VariableDeclaratorÍ)òÍ*MªIdentifierÍ)òÍ)üªdirImgPathP®CallExpressionÍ)ÿÍ*MªIdentifierÍ)ÿÍ*¯resolveImageDir‘MªIdentifierÍ*Í*©uriOrPathÂ£let[³ExpressionStatementÍ*Í*9P®CallExpressionÍ*Í*8MªIdentifierÍ*Í*&©mkdirSync’MªIdentifierÍ*'Í*1ªdirImgPathR§LiteralÍ*3Í*7Ã¤trueÂY¯ReturnStatementÍ*<Í*NMªIdentifierÍ*CÍ*MªdirImgPath¥constÀJ¶ExportNamedDeclarationÍ*ÒÍ-ƒK³VariableDeclarationÍ*ÙÍ-ƒ‘L²VariableDeclaratorÍ*ßÍ-‚MªIdentifierÍ*ßÍ*ò³combineArrayBuffersN²FunctionExpressionÍ*õÍ-‚ÀÂÂÂ‘MªIdentifierÍ*ÿÍ+¬arrayBuffersO®BlockStatementÍ+Í-‚—K³VariableDeclarationÍ+,Í+D‘L²VariableDeclaratorÍ+0Í+CMªIdentifierÍ+0Í+?¯totalByteLengthR§LiteralÍ+BÍ+C ¡0£letÔre—¤type¥start£end¥await¤left¥right¤body®ForOfStatementÍ+GÍ+£ÂK³VariableDeclarationÍ+LÍ+]‘L²VariableDeclaratorÍ+RÍ+]MªIdentifierÍ+RÍ+]«arrayBufferÀ¥constMªIdentifierÍ+aÍ+m¬arrayBuffersO®BlockStatementÍ+oÍ+£‘[³ExpressionStatementÍ+uÍ+Ÿc´AssignmentExpressionÍ+uÍ+¢+=MªIdentifierÍ+uÍ+„¯totalByteLengthQ°MemberExpressionÍ+ˆÍ+MªIdentifierÍ+ˆÍ+“«arrayBufferMªIdentifierÍ+”Í+ªbyteLengthÂÂK³VariableDeclarationÍ+½Í+ú‘L²VariableDeclaratorÍ+ÃÍ+ùMªIdentifierÍ+ÃÍ+Ö³combinedArrayBufferZ­NewExpressionÍ+ÙÍ+ùMªIdentifierÍ+İÍ+è«ArrayBuffer‘MªIdentifierÍ+éÍ+ø¯totalByteLength¥constK³VariableDeclarationÍ,!Í,`‘L²VariableDeclaratorÍ,'Í,_MªIdentifierÍ,'Í,9²combinedUint8ArrayZ­NewExpressionÍ,<Í,_MªIdentifierÍ,@Í,JªUint8Array‘MªIdentifierÍ,KÍ,^³combinedArrayBuffer¥constK³VariableDeclarationÍ,ŒÍ,›‘L²VariableDeclaratorÍ,Í,šMªIdentifierÍ,Í,–¦offsetR§LiteralÍ,™Í,š ¡0£lete®ForOfStatementÍ,Í-bÂK³VariableDeclarationÍ,£Í,´‘L²VariableDeclaratorÍ,©Í,´MªIdentifierÍ,©Í,´«arrayBufferÀ¥constMªIdentifierÍ,¸Í,Ä¬arrayBuffersO®BlockStatementÍ,ÆÍ-b“K³VariableDeclarationÍ,ÌÍ-‘L²VariableDeclaratorÍ,ÒÍ- MªIdentifierÍ,ÒÍ,â°sourceUint8ArrayZ­NewExpressionÍ,åÍ- MªIdentifierÍ,éÍ,óªUint8Array‘MªIdentifierÍ,ôÍ,ÿ«arrayBuffer¥const[³ExpressionStatementÍ-Í-7P®CallExpressionÍ-Í-6Q°MemberExpressionÍ-Í-MªIdentifierÍ-Í-²combinedUint8ArrayMªIdentifierÍ-Í-£setÂÂ’MªIdentifierÍ-Í--°sourceUint8ArrayMªIdentifierÍ-/Í-5¦offsetÂ[³ExpressionStatementÍ-<Í-^c´AssignmentExpressionÍ-<Í-]¢+=MªIdentifierÍ-<Í-B¦offsetQ°MemberExpressionÍ-FÍ-]MªIdentifierÍ-FÍ-V°sourceUint8ArrayMªIdentifierÍ-WÍ-]¦lengthÂÂY¯ReturnStatementÍ-eÍ-€MªIdentifierÍ-lÍ-³combinedArrayBuffer¥constÀJ¶ExportNamedDeclarationÍ-ğÍ.TK³VariableDeclarationÍ-÷Í.T‘L²VariableDeclaratorÍ-ıÍ.SMªIdentifierÍ-ıÍ.ªisJsonFileN²FunctionExpressionÍ.
+Í.SÀÂÂÂ‘MªIdentifierÍ.Í.£uriO®BlockStatementÍ.Í.S‘Y¯ReturnStatementÍ.Í.QS±LogicalExpressionÍ.$Í.PP®CallExpressionÍ.$Í.9Q°MemberExpressionÍ.$Í.0MªIdentifierÍ.$Í.'£uriMªIdentifierÍ.(Í.0¨endsWithÂÂ‘R§LiteralÍ.1Í.8¥.json§'.json'Â¢||P®CallExpressionÍ.=Í.PQ°MemberExpressionÍ.=Í.IMªIdentifierÍ.=Í.@£uriMªIdentifierÍ.AÍ.I¨endsWithÂÂ‘R§LiteralÍ.JÍ.O£.js¥'.js'Â¥constÀJ¶ExportNamedDeclarationÍ.ÌÍ/8K³VariableDeclarationÍ.ÓÍ/8‘L²VariableDeclaratorÍ.ÙÍ/7MªIdentifierÍ.ÙÍ.è¯isCompressdFileN²FunctionExpressionÍ.ëÍ/7ÀÂÂÂ‘MªIdentifierÍ.õÍ.ø£uriO®BlockStatementÍ.úÍ/7‘Y¯ReturnStatementÍ.şÍ/5S±LogicalExpressionÍ/Í/4P®CallExpressionÍ/Í/Q°MemberExpressionÍ/Í/MªIdentifierÍ/Í/£uriMªIdentifierÍ/	Í/¨endsWithÂÂ‘R§LiteralÍ/Í/¤.zip¦'.zip'Â¢||P®CallExpressionÍ/Í/4Q°MemberExpressionÍ/Í/)MªIdentifierÍ/Í/ £uriMªIdentifierÍ/!Í/)¨endsWithÂÂ‘R§LiteralÍ/*Í/3§.lottie©'.lottie'Â¥constÀJ¶ExportNamedDeclarationÍ/°Í0BK³VariableDeclarationÍ/·Í0B‘L²VariableDeclaratorÍ/½Í0AMªIdentifierÍ/½Í/Ñ´isExistNetworkAssetsN²FunctionExpressionÍ/ÔÍ0AÀÂÂÂ‘MªIdentifierÍ/ŞÍ/ä¦assetsO®BlockStatementÍ/æÍ0A‘Y¯ReturnStatementÍ/êÍ0?[¯ChainExpressionÍ/ñÍ0>P®CallExpressionÍ/ñÍ0>Q°MemberExpressionÍ/ñÍ/ıMªIdentifierÍ/ñÍ/÷¦assetsMªIdentifierÍ/ùÍ/ı¤someÂÃ‘N·ArrowFunctionExpressionÍ/şÍ0=ÀÂÂÂ‘MªIdentifierÍ/ÿÍ0¤itemO®BlockStatementÍ0Í0=‘Y¯ReturnStatementÍ0Í09S±LogicalExpressionÍ0Í08Q°MemberExpressionÍ0Í0MªIdentifierÍ0Í0¤itemMªIdentifierÍ0Í0¡pÂÂ¢&&P®CallExpressionÍ0Í08Q°MemberExpressionÍ0Í00Q°MemberExpressionÍ0Í0%MªIdentifierÍ0Í0#¤itemMªIdentifierÍ0$Í0%¡pÂÂMªIdentifierÍ0&Í00ªstartsWithÂÂ‘R§LiteralÍ01Í07¤http¦'http'ÂÂ¥constÀ•Ôrf•¤type¥start£endªspecifiers¦source±ImportDeclarationÍ`Í‘Ôrg”¤type¥start£end¥local¶ImportDefaultSpecifierÍgÍiMªIdentifierÍgÍi¢fsR§LiteralÍoÍ~­@ohos.file.fs¯'@ohos.file.fs'f±ImportDeclarationÍ€Í‘g¶ImportDefaultSpecifierÍ‡Í‹MªIdentifierÍ‡Í‹¤utilR§LiteralÍ‘Íª@ohos.util¬'@ohos.util'f±ImportDeclarationÍŸÍ½‘g¶ImportDefaultSpecifierÍ¦ÍªMªIdentifierÍ¦Íª¤zlibR§LiteralÍ°Í¼ª@ohos.zlib¬'@ohos.zlib'f±ImportDeclarationÍ¾Í#•Ôrh•¤type¥start£end¨imported¥local¯ImportSpecifierÍÇÍÓMªIdentifierÍÇÍÓ¬moveFileSyncMªIdentifierÍÇÍÓ¬moveFileSynch¯ImportSpecifierÍÕÍŞMªIdentifierÍÕÍŞ©mkdirSyncMªIdentifierÍÕÍŞ©mkdirSynch¯ImportSpecifierÍàÍìMªIdentifierÍàÍì¬listFileSyncMªIdentifierÍàÍì¬listFileSynch¯ImportSpecifierÍîÍúMªIdentifierÍîÍú¬readFileSyncMªIdentifierÍîÍú¬readFileSynch¯ImportSpecifierÍüÍMªIdentifierÍüÍ²isSandboxFileExistMªIdentifierÍüÍ²isSandboxFileExistR§LiteralÍÍ"ª./FileUtil¬'./FileUtil'f±ImportDeclarationÍ$ÍF‘h¯ImportSpecifierÍ,Í3MªIdentifierÍ,Í3§LogUtilMªIdentifierÍ,Í3§LogUtilR§LiteralÍ:ÍE©./LogUtil«'./LogUtil'

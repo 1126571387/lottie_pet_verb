@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "ohos-module-entry": {
+    "SELECT_TARGET": "default",
+    "MODULE_BUILD_DIR": "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\build",
+    "TARGETS": {
+      "default": {
+        "SOURCE_ROOT": "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main",
+        "RESOURCES_PATH": [
+          "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\resources"
+        ],
+        "BUILD_PATH": {
+          "OUTPUT_PATH": "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\build\\default\\outputs\\default",
+          "INTERMEDIA_PATH": "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\build\\default\\intermediates",
+          "JS_ASSETS_PATH": "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\build\\default\\intermediates\\loader_out\\default",
+          "JS_LITE_ASSETS_PATH": "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\build\\default\\intermediates\\loader_out_lite\\default",
+          "RES_PATH": "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\build\\default\\intermediates\\res\\default",
+          "RES_PROFILE_PATH": "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\build\\default\\intermediates\\res\\default\\resources\\base\\profile",
+          "ETS_SUPER_VISUAL_PATH": "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\build\\default\\cache\\default\\default@CompileArkTS\\esmodule",
+          "JS_SUPER_VISUAL_PATH": "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\build\\default\\cache\\default\\default@CompileJS\\jsbundle",
+          "WORKER_LOADER": "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\build\\default\\intermediates\\loader\\default\\loader.json",
+          "MANIFEST_JSON": "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\build\\default\\intermediates\\manifest\\default",
+          "OUTPUT_METADATA_JSON": "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\build\\default\\intermediates\\hap_metadata\\default\\output_metadata.json",
+          "SOURCE_MAP_DIR": "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\build\\default\\intermediates\\source_map\\default"
+        },
+        "BUILD_OPTION": {
+          "debuggable": true
+        }
+      }
+    },
+    "BUILD_OPTION": {
+      "default-default": {
+        "debuggable": true,
+        "copyFrom": "default"
+      }
+    },
+    "BUILD_PROFILE_OPT": {
+      "apiType": "stageMode",
+      "buildOption": {},
+      "targets": [
+        {
+          "name": "default"
+        }
+      ]
+    },
+    "BUILD_CACHE_DIR": ""
+  },
+  "ohos-project": {
+    "SELECT_PRODUCT_NAME": "default",
+    "MODULE_BUILD_DIR": "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\build",
+    "BUNDLE_NAME": "com.example.lottiepetverb",
+    "VERSION_CODE": 1000000,
+    "VERSION_NAME": "1.0.0",
+    "BUILD_PATH": {
+      "OUTPUT_PATH": "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\build\\outputs\\default"
+    },
+    "MODULES": [
+      {
+        "name": "entry",
+        "srcPath": "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry",
+        "targets": [
+          {
+            "name": "default",
+            "applyToProducts": [
+              "default"
+            ]
+          }
+        ],
+        "belongProjectPath": "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb"
+      }
+    ],
+    "PROFILE_OPT": {
+      "app": {
+        "signingConfigs": [
+          {
+            "name": "default",
+            "type": "HarmonyOS",
+            "material": {
+              "certpath": "C:\\Users\\11265\\.ohos\\config\\default_lottie_pet_verb_-FwhxIcx2SfDEraCdnH8OVPIREzYztrtT1Y44-IP_mQ=.cer",
+              "keyAlias": "debugKey",
+              "keyPassword": "0000001A2B973CB9B90C168FD8E0A8FAFCEAB1CEC6569B57714D4ECF0FA0B3040ACA3C6AF33E2CCDBE6C",
+              "profile": "C:\\Users\\11265\\.ohos\\config\\default_lottie_pet_verb_-FwhxIcx2SfDEraCdnH8OVPIREzYztrtT1Y44-IP_mQ=.p7b",
+              "signAlg": "SHA256withECDSA",
+              "storeFile": "C:\\Users\\11265\\.ohos\\config\\default_lottie_pet_verb_-FwhxIcx2SfDEraCdnH8OVPIREzYztrtT1Y44-IP_mQ=.p12",
+              "storePassword": "0000001A1F3C9FDDE37EBA01263E1AD2BD7581235A303283D0DB8FF795752E3976354B628BC5B2B25DFA"
+            }
+          }
+        ],
+        "products": [
+          {
+            "name": "default",
+            "signingConfig": "default",
+            "targetSdkVersion": "5.1.0(18)",
+            "compatibleSdkVersion": "5.1.0(18)",
+            "runtimeOS": "HarmonyOS"
+          }
+        ],
+        "buildModeSet": [
+          {
+            "name": "debug"
+          },
+          {
+            "name": "release"
+          }
+        ]
+      },
+      "modules": [
+        {
+          "name": "entry",
+          "srcPath": "./entry",
+          "targets": [
+            {
+              "name": "default",
+              "applyToProducts": [
+                "default"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "CONFIG_PROPERTIES": {
+      "enableSignTask": true,
+      "skipNativeIncremental": false,
+      "hvigor.keepDependency": true
+    },
+    "OVERALL_PROJECT_PATHS": [
+      "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb"
+    ],
+    "BUILD_CACHE_DIR": ""
+  }
+}

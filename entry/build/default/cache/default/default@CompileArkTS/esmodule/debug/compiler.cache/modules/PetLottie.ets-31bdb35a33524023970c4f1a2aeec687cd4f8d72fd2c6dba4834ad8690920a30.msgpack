@@ -1,0 +1,909 @@
+Ôr@Ÿªassertions¤code´customTransformCache¬dependencies¢id¤meta±moduleSideEffects¬originalCode±originalSourcemap«resolvedIds®sourcemapChainµsyntheticNamedExportsµtransformDependencies®transformFiles¨cacheAstÔrAÚ@Åif (!("finalizeConstruction" in ViewPU.prototype)) {
+    Reflect.set(ViewPU.prototype, "finalizeConstruction", () => { });
+}
+import lottie from '@ohos/lottie';
+/** é»˜è®¤ç”»å¸ƒè¾¹é•¿ï¼ˆvpï¼‰ */
+const DEFAULT_SIZE = 220;
+/** å¸§å·æ–‡æœ¬åˆ·æ–°é—´éš”ï¼šé€å¸§æ”¹ @State ä¼šå¯¼è‡´æ¯å¸§é‡ç»˜ï¼Œ200ms è¶³å¤Ÿçœ‹ */
+const UI_FRAME_REFRESH_MS = 200;
+export class PetLottie extends ViewPU {
+    constructor(parent, params, __localStorage, elmtId = -1, paramsLambda = undefined, extraInfo) {
+        super(parent, __localStorage, elmtId, extraInfo);
+        if (typeof paramsLambda === "function") {
+            this.paramsGenerator_ = paramsLambda;
+        }
+        this.__petPath = new SynchedPropertySimpleOneWayPU(params.petPath, this, "petPath");
+        this.__petSize = new SynchedPropertySimpleOneWayPU(params.petSize, this, "petSize");
+        this.__frameTick = new SynchedPropertySimpleOneWayPU(params.frameTick, this, "frameTick");
+        this.__seekTick = new SynchedPropertySimpleOneWayPU(params.seekTick, this, "seekTick");
+        this.__playing = new SynchedPropertySimpleOneWayPU(params.playing, this, "playing");
+        this.__speed = new SynchedPropertySimpleOneWayPU(params.speed, this, "speed");
+        this.__restartTick = new SynchedPropertySimpleOneWayPU(params.restartTick, this, "restartTick");
+        this.__frame = new ObservedPropertySimplePU(this.frameTick, this, "frame");
+        this.__totalFrames = new ObservedPropertySimplePU(0, this, "totalFrames");
+        this.__frameRate = new ObservedPropertySimplePU(0, this, "frameRate");
+        this.settings = new RenderingContextSettings(true);
+        this.ctx = new CanvasRenderingContext2D(this.settings);
+        this.context = this.getUIContext().getHostContext();
+        this.item = null;
+        this.animateName = '';
+        this.loadedPath = '';
+        this.canvasReady = false;
+        this.released = false;
+        this.onFrame = null;
+        this.lastUiMs = 0;
+        this.pendingSeek = -1;
+        this.setInitiallyProvidedValue(params);
+        this.declareWatch("petPath", this.onPathChange);
+        this.declareWatch("seekTick", this.onSeekChange);
+        this.declareWatch("playing", this.onPlayingChange);
+        this.declareWatch("speed", this.onSpeedChange);
+        this.declareWatch("restartTick", this.onRestartChange);
+        this.finalizeConstruction();
+    }
+    setInitiallyProvidedValue(params) {
+        if (params.petPath === undefined) {
+            this.__petPath.set('CuteTiger.json');
+        }
+        if (params.petSize === undefined) {
+            this.__petSize.set(DEFAULT_SIZE);
+        }
+        if (params.frameTick === undefined) {
+            this.__frameTick.set(50);
+        }
+        if (params.seekTick === undefined) {
+            this.__seekTick.set(0);
+        }
+        if (params.playing === undefined) {
+            this.__playing.set(true);
+        }
+        if (params.speed === undefined) {
+            this.__speed.set(1);
+        }
+        if (params.restartTick === undefined) {
+            this.__restartTick.set(0);
+        }
+        if (params.frame !== undefined) {
+            this.frame = params.frame;
+        }
+        if (params.totalFrames !== undefined) {
+            this.totalFrames = params.totalFrames;
+        }
+        if (params.frameRate !== undefined) {
+            this.frameRate = params.frameRate;
+        }
+        if (params.settings !== undefined) {
+            this.settings = params.settings;
+        }
+        if (params.ctx !== undefined) {
+            this.ctx = params.ctx;
+        }
+        if (params.context !== undefined) {
+            this.context = params.context;
+        }
+        if (params.item !== undefined) {
+            this.item = params.item;
+        }
+        if (params.animateName !== undefined) {
+            this.animateName = params.animateName;
+        }
+        if (params.loadedPath !== undefined) {
+            this.loadedPath = params.loadedPath;
+        }
+        if (params.canvasReady !== undefined) {
+            this.canvasReady = params.canvasReady;
+        }
+        if (params.released !== undefined) {
+            this.released = params.released;
+        }
+        if (params.onFrame !== undefined) {
+            this.onFrame = params.onFrame;
+        }
+        if (params.lastUiMs !== undefined) {
+            this.lastUiMs = params.lastUiMs;
+        }
+        if (params.pendingSeek !== undefined) {
+            this.pendingSeek = params.pendingSeek;
+        }
+    }
+    updateStateVars(params) {
+        this.__petPath.reset(params.petPath);
+        this.__petSize.reset(params.petSize);
+        this.__frameTick.reset(params.frameTick);
+        this.__seekTick.reset(params.seekTick);
+        this.__playing.reset(params.playing);
+        this.__speed.reset(params.speed);
+        this.__restartTick.reset(params.restartTick);
+    }
+    purgeVariableDependenciesOnElmtId(rmElmtId) {
+        this.__petPath.purgeDependencyOnElmtId(rmElmtId);
+        this.__petSize.purgeDependencyOnElmtId(rmElmtId);
+        this.__frameTick.purgeDependencyOnElmtId(rmElmtId);
+        this.__seekTick.purgeDependencyOnElmtId(rmElmtId);
+        this.__playing.purgeDependencyOnElmtId(rmElmtId);
+        this.__speed.purgeDependencyOnElmtId(rmElmtId);
+        this.__restartTick.purgeDependencyOnElmtId(rmElmtId);
+        this.__frame.purgeDependencyOnElmtId(rmElmtId);
+        this.__totalFrames.purgeDependencyOnElmtId(rmElmtId);
+        this.__frameRate.purgeDependencyOnElmtId(rmElmtId);
+    }
+    aboutToBeDeleted() {
+        this.__petPath.aboutToBeDeleted();
+        this.__petSize.aboutToBeDeleted();
+        this.__frameTick.aboutToBeDeleted();
+        this.__seekTick.aboutToBeDeleted();
+        this.__playing.aboutToBeDeleted();
+        this.__speed.aboutToBeDeleted();
+        this.__restartTick.aboutToBeDeleted();
+        this.__frame.aboutToBeDeleted();
+        this.__totalFrames.aboutToBeDeleted();
+        this.__frameRate.aboutToBeDeleted();
+        SubscriberManager.Get().delete(this.id__());
+        this.aboutToBeDeletedInternal();
+    }
+    get petPath() {
+        return this.__petPath.get();
+    }
+    set petPath(newValue) {
+        this.__petPath.set(newValue);
+    }
+    get petSize() {
+        return this.__petSize.get();
+    }
+    set petSize(newValue) {
+        this.__petSize.set(newValue);
+    }
+    get frameTick() {
+        return this.__frameTick.get();
+    }
+    set frameTick(newValue) {
+        this.__frameTick.set(newValue);
+    }
+    get seekTick() {
+        return this.__seekTick.get();
+    }
+    set seekTick(newValue) {
+        this.__seekTick.set(newValue);
+    }
+    get playing() {
+        return this.__playing.get();
+    }
+    set playing(newValue) {
+        this.__playing.set(newValue);
+    }
+    get speed() {
+        return this.__speed.get();
+    }
+    set speed(newValue) {
+        this.__speed.set(newValue);
+    }
+    get restartTick() {
+        return this.__restartTick.get();
+    }
+    set restartTick(newValue) {
+        this.__restartTick.set(newValue);
+    }
+    get frame() {
+        return this.__frame.get();
+    }
+    set frame(newValue) {
+        this.__frame.set(newValue);
+    }
+    get totalFrames() {
+        return this.__totalFrames.get();
+    }
+    set totalFrames(newValue) {
+        this.__totalFrames.set(newValue);
+    }
+    get frameRate() {
+        return this.__frameRate.get();
+    }
+    set frameRate(newValue) {
+        this.__frameRate.set(newValue);
+    }
+    aboutToAppear() {
+        this.released = false;
+        this.refreshName();
+    }
+    aboutToDisappear() {
+        // é¡µé¢é€€å‡ºå¿…é¡»é”€æ¯ï¼Œå¦åˆ™å›è°ƒè¿˜åœ¨è·‘ã€Canvas çº¹ç†ä¸é‡Šæ”¾
+        this.released = true;
+        this.teardown();
+        this.animateName = '';
+        this.canvasReady = false;
+    }
+    // ==========================================================================
+    // @Watch å›è°ƒï¼šå¤–éƒ¨çŠ¶æ€å˜åŒ– â†’ åŠ¨ç”»è·Ÿç€å˜
+    // ==========================================================================
+    /** æ¢åŠ¨ç”»æ–‡ä»¶ï¼šé”€æ¯æ—§çš„ï¼ŒåŠ è½½æ–°çš„ */
+    onPathChange() {
+        if (this.released) {
+            return;
+        }
+        if (this.petPath === this.loadedPath && this.item !== null) {
+            return;
+        }
+        this.load();
+    }
+    onPlayingChange() {
+        if (this.item === null) {
+            // è¿˜æ²¡åŠ è½½ï¼ˆæ¯”å¦‚ç”»å¸ƒæ²¡å‡†å¤‡å¥½ï¼‰å°±å…ˆè®°ä¸‹çŠ¶æ€ï¼ŒåŠ è½½æ—¶ä¼šæŒ‰ playing å†³å®šæ˜¯å¦æ’­
+            if (this.playing && this.canvasReady && !this.released) {
+                this.load();
+            }
+            return;
+        }
+        if (this.playing) {
+            this.item.play();
+        }
+        else {
+            this.item.pause();
+        }
+    }
+    onSpeedChange() {
+        if (this.item !== null && this.speed > 0) {
+            this.item.setSpeed(this.speed);
+        }
+    }
+    onRestartChange() {
+        // goToAndPlay(å¸§å·, true)ï¼šè·³åˆ°ç¬¬ 0 å¸§å¹¶å¼€å§‹æ’­æ”¾
+        if (this.item !== null) {
+            this.item.goToAndPlay(0, true);
+        }
+    }
+    /** çˆ¶ç»„ä»¶ç‚¹äº†"è·³åˆ°ç¬¬ N å¸§" */
+    onSeekChange() {
+        this.seekTo(this.clampFrame(this.frameTick));
+    }
+    /**
+     * æŠŠå¸§å·æ”¶è¿›åˆæ³•èŒƒå›´ [0, totalFrames - 1]ã€‚
+     * è¶…è¿‡æ€»å¸§æ•°ä¸ä¼šå´©ï¼Œä½†ä¼šåœåœ¨æœ€åä¸€å¸§ï¼Œæ‰€ä»¥å…ˆå¤¹ç´§ã€‚
+     */
+    clampFrame(frame) {
+        const int = Math.floor(frame);
+        if (this.totalFrames <= 0) {
+            return Math.max(0, int);
+        }
+        const max = Math.max(0, Math.floor(this.totalFrames) - 1);
+        return Math.min(max, Math.max(0, int));
+    }
+    /**
+     * è·³åˆ°æŒ‡å®šå¸§ã€‚
+     * goToAndStop / goToAndPlay çš„ç¬¬äºŒä¸ªå‚æ•° isFrameï¼š
+     *   true  â†’ ç¬¬ä¸€ä¸ªå‚æ•°å½“"å¸§å·"ç”¨ï¼ˆæˆ‘ä»¬è¦çš„å°±æ˜¯è¿™ä¸ªï¼‰
+     *   false â†’ å½“"æ¯«ç§’æ•°"ç”¨
+     * æ’­æ”¾ä¸­ç»§ç»­æ’­ï¼Œæš‚åœä¸­åœåœ¨è¯¥å¸§ï¼›å¸§å·æ–‡æœ¬æ‰‹åŠ¨åŒæ­¥ï¼ˆæš‚åœæ—¶ enterFrame ä¸å›è°ƒï¼‰ã€‚
+     */
+    seekTo(frame) {
+        if (this.item === null || this.totalFrames <= 0) {
+            // åŠ¨ç”»è¿˜æ²¡è§£æå®Œï¼ˆtotalFrames ä¸º 0 æ—¶ goToAndStop æ— æ•ˆï¼‰ï¼Œå…ˆè®°ä¸‹æ¥ï¼ŒDOMLoaded é‡Œå†è¡¥è·³
+            this.pendingSeek = frame;
+            this.frame = frame;
+            return;
+        }
+        this.pendingSeek = -1;
+        if (this.playing) {
+            this.item.goToAndPlay(frame, true);
+        }
+        else {
+            this.item.goToAndStop(frame, true);
+        }
+        this.frame = frame;
+        this.lastUiMs = Date.now();
+    }
+    // ==========================================================================
+    // åŠ è½½ / é”€æ¯
+    // ==========================================================================
+    /** æ¯æ¬¡åŠ è½½éƒ½æ¢ä¸€ä¸ªæ–°çš„å”¯ä¸€åå­—ï¼Œé¿å…å’Œåˆ«çš„å®ä¾‹å†²çª */
+    refreshName() {
+        const safe = this.petPath.replace(/[^a-zA-Z0-9_]/g, '_');
+        this.animateName = `pet_${safe}_${Date.now()}`;
+    }
+    /**
+     * åŠ è½½åŠ¨ç”»ã€‚ä¸‰ä¸ªå¿…è¦æ¡ä»¶ï¼š
+     *   1. ç»„ä»¶æ²¡é”€æ¯
+     *   2. Canvas å·² onReadyï¼ˆå¦åˆ™æ²¡æœ‰ç»˜åˆ¶ç›®æ ‡ï¼‰
+     *   3. petPath éç©º
+     */
+    load() {
+        if (this.released || !this.canvasReady || this.petPath.length === 0) {
+            return;
+        }
+        this.teardown();
+        this.released = false;
+        this.refreshName();
+        this.loadedPath = this.petPath;
+        this.item = lottie.loadAnimation({
+            container: this.ctx,
+            renderer: 'canvas',
+            loop: true,
+            autoplay: false,
+            name: this.animateName,
+            contentMode: 'Contain',
+            path: this.petPath,
+            context: this.context,
+            autoSkip: false // ä¸è·³å¸§ï¼ŒåŠ¨ç”»é¡ºåºå®Œæ•´
+        });
+        // json è§£æå®Œæˆåæ‰èƒ½å®‰å…¨è°ƒç”¨ play / goToAndPlay
+        this.item.addEventListener('DOMLoaded', (_args) => {
+            // å¼‚æ­¥å›è°ƒå¿…é¡»é‡æ–°æ ¡éªŒï¼šç»„ä»¶å¯èƒ½å·²é”€æ¯ï¼Œæˆ–ç”¨æˆ·å·²ç»åˆ‡åˆ°åˆ«çš„åŠ¨ç”»
+            if (this.released || this.item === null || this.loadedPath !== this.petPath) {
+                return;
+            }
+            this.item.setSubframe(true); // å…è®¸å°æ•°å¸§ï¼Œå®šä½æ›´ç²¾ç¡®
+            this.item.setSpeed(this.speed);
+            this.totalFrames = this.item.totalFrames;
+            this.frameRate = this.item.frameRate;
+            this.bindFrameListener();
+            const pending = this.pendingSeek;
+            if (pending >= 0) {
+                // åŠ è½½æœŸé—´ç”¨æˆ·å·²ç»ç‚¹è¿‡è·³å¸§ï¼Œè¿™é‡Œè¡¥ä¸Šï¼ˆæ­¤æ—¶ totalFrames æ‰æœ‰å€¼ï¼‰
+                this.seekTo(this.clampFrame(pending));
+            }
+            else if (this.playing) {
+                this.item.play();
+            }
+        });
+    }
+    /** ç»‘å®šé€å¸§å›è°ƒï¼šæ‹¿åˆ°å½“å‰æ’­æ”¾åˆ°ç¬¬å‡ å¸§ */
+    bindFrameListener() {
+        if (this.item === null) {
+            return;
+        }
+        if (this.onFrame !== null) {
+            this.item.removeEventListener('enterFrame', this.onFrame);
+        }
+        this.onFrame = (event) => {
+            // æ¯å¸§éƒ½æ”¹ @State ä¼šè§¦å‘æ•´é¡µé‡ç»˜ï¼Œè¿™é‡Œé™åˆ¶åˆ° 200ms ä¸€æ¬¡
+            const now = Date.now();
+            if (now - this.lastUiMs < UI_FRAME_REFRESH_MS) {
+                return;
+            }
+            this.lastUiMs = now;
+            this.frame = Math.floor(event.currentTime);
+        };
+        this.item.addEventListener('enterFrame', this.onFrame);
+    }
+    /** åªå¸åŠ¨ç”»å®ä¾‹ï¼Œä¸æ ‡è®°æ•´ä¸ªç»„ä»¶é”€æ¯ï¼ˆåˆ‡æ¢ json æ—¶ç”¨ï¼‰ */
+    teardown() {
+        if (this.item !== null) {
+            if (this.onFrame !== null) {
+                this.item.removeEventListener('enterFrame', this.onFrame);
+                this.onFrame = null;
+            }
+            this.item.removeEventListener('DOMLoaded');
+            this.item = null;
+        }
+        if (this.animateName.length > 0) {
+            lottie.destroy(this.animateName);
+        }
+        this.loadedPath = '';
+        this.frame = 0;
+        this.totalFrames = 0;
+        this.frameRate = 0;
+    }
+    // ==========================================================================
+    // UI
+    // ==========================================================================
+    initialRender() {
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Column.create({ space: 4 });
+            Column.justifyContent(FlexAlign.Center);
+            Column.alignItems(HorizontalAlign.Center);
+        }, Column);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Canvas.create(this.ctx);
+            Canvas.width(this.petSize);
+            Canvas.height(this.petSize);
+            Canvas.backgroundColor(Color.Transparent);
+            Canvas.hitTestBehavior(HitTestMode.None);
+            Canvas.onReady(() => {
+                // onReady ä¹‹åç”»å¸ƒæ‰æœ‰æ­£ç¡®å°ºå¯¸ï¼Œæ‰èƒ½åŠ è½½åŠ¨ç”»
+                this.ctx.imageSmoothingEnabled = true;
+                this.ctx.imageSmoothingQuality = 'medium';
+                this.canvasReady = true;
+                if (this.item !== null) {
+                    this.item.resize(); // å°ºå¯¸å˜åŒ–åé‡è®¾
+                }
+                else {
+                    this.load();
+                }
+            });
+        }, Canvas);
+        Canvas.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            // è°ƒè¯•ä¿¡æ¯ï¼šèƒ½ç›´è§‚çœ‹åˆ°åŠ¨ç”»æ˜¯å¦çœŸçš„åœ¨è·‘
+            Text.create(`å¸§ ${this.frame} / ${this.totalFrames}`);
+            // è°ƒè¯•ä¿¡æ¯ï¼šèƒ½ç›´è§‚çœ‹åˆ°åŠ¨ç”»æ˜¯å¦çœŸçš„åœ¨è·‘
+            Text.fontSize(11);
+            // è°ƒè¯•ä¿¡æ¯ï¼šèƒ½ç›´è§‚çœ‹åˆ°åŠ¨ç”»æ˜¯å¦çœŸçš„åœ¨è·‘
+            Text.fontColor('#999999');
+        }, Text);
+        // è°ƒè¯•ä¿¡æ¯ï¼šèƒ½ç›´è§‚çœ‹åˆ°åŠ¨ç”»æ˜¯å¦çœŸçš„åœ¨è·‘
+        Text.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create(`${this.frameRate} fps Â· ${this.speed}x`);
+            Text.fontSize(11);
+            Text.fontColor('#999999');
+        }, Text);
+        Text.pop();
+        Column.pop();
+    }
+    rerender() {
+        this.updateDirtyElements();
+    }
+}
+//# sourceMappingURL=PetLottie.js.mapÂ‘ÙC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\modules\full.jsÙaC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\entry\src\main\ets\component\PetLottie.etsÔrB›ªmoduleName±isLocalDependency¯isNodeEntryFile§pkgPath±belongProjectPath§pkgNameªpkgVersion±dependencyPkgInfo¯hostModulesInfo°belongModulePath¬shouldEmitJs¥entryÃÂÙ<C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\entryÙ6C:\workspace\project\HarmonyOS_Project\lottie_pet_verb¥entry¥1.0.0Ô  ‘ÔrC’²hostDependencyName®hostModuleName¶../component/PetLottie¥entryÙ<C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\entryÃÃÚ+*/**
+ * ============================================================================
+ * Lottie åŠ¨ç”»ç»„ä»¶ï¼ˆæœ¬å·¥ç¨‹çš„æ ¸å¿ƒï¼Œåªæœ‰è¿™ä¸€ä»½åŠ¨ç”»é€»è¾‘ï¼‰
+ * ============================================================================
+ * åªæœ‰ä¸‰æ­¥ï¼š
+ *   â‘  Canvas.onReady      â†’ ç”»å¸ƒå¯ç”¨
+ *   â‘¡ lottie.loadAnimationâ†’ åŠ è½½ rawfile é‡Œçš„ json
+ *   â‘¢ DOMLoaded           â†’ è®¾ç½®å€é€Ÿ / ç»‘å®šé€å¸§å›è°ƒ / play()
+ *
+ * çˆ¶ç»„ä»¶é€šè¿‡ @Prop æ§åˆ¶å®ƒï¼š
+ *   petPath      è¦æ’­å“ªä¸ª json
+ *   playing      æ’­ / åœ
+ *   speed        å€é€Ÿ
+ *   restartTick  æ¯ +1 ä»å¤´é‡æ’­ä¸€æ¬¡
+ *   frameTick    è·³å¸§çš„ç›®æ ‡å¸§å·ï¼ˆåªæ˜¯"å‚æ•°"ï¼Œæœ¬èº«ä¸äº§ç”ŸåŠ¨ä½œï¼‰
+ *   seekTick     è·³å¸§è§¦å‘å™¨ï¼Œæ¯ +1 å°±è·³åˆ° frameTick é‚£ä¸€å¸§
+ *
+ * æ³¨æ„ï¼šæ‰€æœ‰ @Prop å˜åŒ–éƒ½ä¼šè§¦å‘å¯¹åº” @Watchï¼Œ
+ *       ArkTS æ˜¯å£°æ˜å¼çš„ï¼Œä¸éœ€è¦çˆ¶ç»„ä»¶å»"å‘½ä»¤"å­ç»„ä»¶ã€‚
+ */
+import { common } from '@kit.AbilityKit';
+import lottie, { AnimationItem, BMEnterFrameEvent } from '@ohos/lottie';
+
+/** é»˜è®¤ç”»å¸ƒè¾¹é•¿ï¼ˆvpï¼‰ */
+const DEFAULT_SIZE: number = 220;
+/** å¸§å·æ–‡æœ¬åˆ·æ–°é—´éš”ï¼šé€å¸§æ”¹ @State ä¼šå¯¼è‡´æ¯å¸§é‡ç»˜ï¼Œ200ms è¶³å¤Ÿçœ‹ */
+const UI_FRAME_REFRESH_MS: number = 200;
+
+@Component
+export struct PetLottie {
+  /** è¦æ’­æ”¾çš„ json æ–‡ä»¶åï¼ˆrawfile ä¸‹ï¼‰ï¼Œå€¼å˜åŒ–æ—¶é‡æ–°åŠ è½½ */
+  @Prop @Watch('onPathChange') petPath: string = 'CuteTiger.json';
+  /** ç”»å¸ƒè¾¹é•¿ */
+  @Prop petSize: number = DEFAULT_SIZE;
+  /** è·³å¸§çš„ç›®æ ‡å¸§å·ï¼šåªæ˜¯ä¸ªå‚æ•°ï¼Œèµ‹åŒæ ·çš„å€¼ä¸ä¼šè§¦å‘ä»»ä½•åŠ¨ä½œ */
+  @Prop frameTick: number = 50;
+  /** è·³å¸§è§¦å‘å™¨ï¼šçˆ¶ç»„ä»¶ +1ï¼Œå°±è·³åˆ° frameTick é‚£ä¸€å¸§ï¼ˆåŒä¸€ä¸ªå¸§å·å¯ä»¥åå¤è·³ï¼‰ */
+  @Prop @Watch('onSeekChange') seekTick: number = 0;
+  /** æ’­æ”¾ / æš‚åœ */
+  @Prop @Watch('onPlayingChange') playing: boolean = true;
+  /** å€é€Ÿï¼Œ1 = åŸé€Ÿ */
+  @Prop @Watch('onSpeedChange') speed: number = 1;
+  /** é‡æ’­è§¦å‘å™¨ï¼šçˆ¶ç»„ä»¶ +1 å°±ä»å¤´æ’­ */
+  @Prop @Watch('onRestartChange') restartTick: number = 0;
+
+  // ---------- ç»™ç•Œé¢æ˜¾ç¤ºçš„å¸§ä¿¡æ¯ï¼ˆä¸å½±å“æ’­æ”¾é€»è¾‘ï¼‰ ----------
+  @State private frame: number = this.frameTick;
+  @State private totalFrames: number = 0;
+  @State private frameRate: number = 0;
+
+  // ---------- æ¸²æŸ“ä¸åŠ¨ç”»å¥æŸ„ ----------
+  /** true = å¼€å¯æŠ—é”¯é½¿ */
+  private settings: RenderingContextSettings = new RenderingContextSettings(true);
+  private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
+  /** è¯» rawfile å¿…éœ€çš„åº”ç”¨ä¸Šä¸‹æ–‡ */
+  private context: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
+  /** lottie è¿”å›çš„åŠ¨ç”»å¥æŸ„ï¼Œnull è¡¨ç¤ºè¿˜æ²¡åŠ è½½ */
+  private item: AnimationItem | null = null;
+  /** å…¨å±€å”¯ä¸€åŠ¨ç”»åï¼Œlottie.destroy é å®ƒå®šä½ï¼Œé‡åä¼šäº’ç›¸è¯¯æ€ */
+  private animateName: string = '';
+  /** å½“å‰å·²åŠ è½½çš„æ–‡ä»¶åï¼Œç”¨æ¥åˆ¤æ–­ petPath æ˜¯çœŸå˜äº†è¿˜æ˜¯é‡å¤èµ‹å€¼ */
+  private loadedPath: string = '';
+  private canvasReady: boolean = false;
+  private released: boolean = false;
+  /** enterFrame å›è°ƒçš„å¼•ç”¨ï¼Œè§£ç»‘æ—¶å¿…é¡»æ˜¯åŒä¸€ä¸ªå‡½æ•° */
+  private onFrame: ((event: BMEnterFrameEvent) => void) | null = null;
+  /** ä¸Šæ¬¡åˆ·æ–°å¸§å·æ–‡æœ¬çš„æ—¶é—´ */
+  private lastUiMs: number = 0;
+  /** å¾…æ‰§è¡Œçš„è·³å¸§ç›®æ ‡ï¼Œ-1 è¡¨ç¤ºæ²¡æœ‰ï¼›ç”¨äº"è¿˜æ²¡åŠ è½½å®Œå°±ç‚¹äº†è·³å¸§"çš„æƒ…å†µ */
+  private pendingSeek: number = -1;
+
+  aboutToAppear(): void {
+    this.released = false;
+    this.refreshName();
+  }
+
+  aboutToDisappear(): void {
+    // é¡µé¢é€€å‡ºå¿…é¡»é”€æ¯ï¼Œå¦åˆ™å›è°ƒè¿˜åœ¨è·‘ã€Canvas çº¹ç†ä¸é‡Šæ”¾
+    this.released = true;
+    this.teardown();
+    this.animateName = '';
+    this.canvasReady = false;
+  }
+
+  // ==========================================================================
+  // @Watch å›è°ƒï¼šå¤–éƒ¨çŠ¶æ€å˜åŒ– â†’ åŠ¨ç”»è·Ÿç€å˜
+  // ==========================================================================
+
+  /** æ¢åŠ¨ç”»æ–‡ä»¶ï¼šé”€æ¯æ—§çš„ï¼ŒåŠ è½½æ–°çš„ */
+  private onPathChange(): void {
+    if (this.released) {
+      return;
+    }
+    if (this.petPath === this.loadedPath && this.item !== null) {
+      return;
+    }
+    this.load();
+  }
+
+  private onPlayingChange(): void {
+    if (this.item === null) {
+      // è¿˜æ²¡åŠ è½½ï¼ˆæ¯”å¦‚ç”»å¸ƒæ²¡å‡†å¤‡å¥½ï¼‰å°±å…ˆè®°ä¸‹çŠ¶æ€ï¼ŒåŠ è½½æ—¶ä¼šæŒ‰ playing å†³å®šæ˜¯å¦æ’­
+      if (this.playing && this.canvasReady && !this.released) {
+        this.load();
+      }
+      return;
+    }
+    if (this.playing) {
+      this.item.play();
+    } else {
+      this.item.pause();
+    }
+  }
+
+  private onSpeedChange(): void {
+    if (this.item !== null && this.speed > 0) {
+      this.item.setSpeed(this.speed);
+    }
+  }
+
+  private onRestartChange(): void {
+    // goToAndPlay(å¸§å·, true)ï¼šè·³åˆ°ç¬¬ 0 å¸§å¹¶å¼€å§‹æ’­æ”¾
+    if (this.item !== null) {
+      this.item.goToAndPlay(0, true);
+    }
+  }
+
+  /** çˆ¶ç»„ä»¶ç‚¹äº†"è·³åˆ°ç¬¬ N å¸§" */
+  private onSeekChange(): void {
+    this.seekTo(this.clampFrame(this.frameTick));
+  }
+
+  /**
+   * æŠŠå¸§å·æ”¶è¿›åˆæ³•èŒƒå›´ [0, totalFrames - 1]ã€‚
+   * è¶…è¿‡æ€»å¸§æ•°ä¸ä¼šå´©ï¼Œä½†ä¼šåœåœ¨æœ€åä¸€å¸§ï¼Œæ‰€ä»¥å…ˆå¤¹ç´§ã€‚
+   */
+  private clampFrame(frame: number): number {
+    const int: number = Math.floor(frame);
+    if (this.totalFrames <= 0) {
+      return Math.max(0, int);
+    }
+    const max: number = Math.max(0, Math.floor(this.totalFrames) - 1);
+    return Math.min(max, Math.max(0, int));
+  }
+
+  /**
+   * è·³åˆ°æŒ‡å®šå¸§ã€‚
+   * goToAndStop / goToAndPlay çš„ç¬¬äºŒä¸ªå‚æ•° isFrameï¼š
+   *   true  â†’ ç¬¬ä¸€ä¸ªå‚æ•°å½“"å¸§å·"ç”¨ï¼ˆæˆ‘ä»¬è¦çš„å°±æ˜¯è¿™ä¸ªï¼‰
+   *   false â†’ å½“"æ¯«ç§’æ•°"ç”¨
+   * æ’­æ”¾ä¸­ç»§ç»­æ’­ï¼Œæš‚åœä¸­åœåœ¨è¯¥å¸§ï¼›å¸§å·æ–‡æœ¬æ‰‹åŠ¨åŒæ­¥ï¼ˆæš‚åœæ—¶ enterFrame ä¸å›è°ƒï¼‰ã€‚
+   */
+  private seekTo(frame: number): void {
+    if (this.item === null || this.totalFrames <= 0) {
+      // åŠ¨ç”»è¿˜æ²¡è§£æå®Œï¼ˆtotalFrames ä¸º 0 æ—¶ goToAndStop æ— æ•ˆï¼‰ï¼Œå…ˆè®°ä¸‹æ¥ï¼ŒDOMLoaded é‡Œå†è¡¥è·³
+      this.pendingSeek = frame;
+      this.frame = frame;
+      return;
+    }
+    this.pendingSeek = -1;
+    if (this.playing) {
+      this.item.goToAndPlay(frame, true);
+    } else {
+      this.item.goToAndStop(frame, true);
+    }
+    this.frame = frame;
+    this.lastUiMs = Date.now();
+  }
+
+  // ==========================================================================
+  // åŠ è½½ / é”€æ¯
+  // ==========================================================================
+
+  /** æ¯æ¬¡åŠ è½½éƒ½æ¢ä¸€ä¸ªæ–°çš„å”¯ä¸€åå­—ï¼Œé¿å…å’Œåˆ«çš„å®ä¾‹å†²çª */
+  private refreshName(): void {
+    const safe: string = this.petPath.replace(/[^a-zA-Z0-9_]/g, '_');
+    this.animateName = `pet_${safe}_${Date.now()}`;
+  }
+
+  /**
+   * åŠ è½½åŠ¨ç”»ã€‚ä¸‰ä¸ªå¿…è¦æ¡ä»¶ï¼š
+   *   1. ç»„ä»¶æ²¡é”€æ¯
+   *   2. Canvas å·² onReadyï¼ˆå¦åˆ™æ²¡æœ‰ç»˜åˆ¶ç›®æ ‡ï¼‰
+   *   3. petPath éç©º
+   */
+  private load(): void {
+    if (this.released || !this.canvasReady || this.petPath.length === 0) {
+      return;
+    }
+    this.teardown();
+    this.released = false;
+    this.refreshName();
+
+    this.loadedPath = this.petPath;
+    this.item = lottie.loadAnimation({
+      container: this.ctx,        // ç”»åˆ°å“ªä¸ªç”»å¸ƒ
+      renderer: 'canvas',         // æ‰‹è¡¨ç»Ÿä¸€ç”¨ canvas æ¸²æŸ“
+      loop: true,                 // å¾ªç¯æ’­æ”¾
+      autoplay: false,            // å…ˆä¸è‡ªåŠ¨æ’­ï¼Œç­‰ DOMLoaded é‡Œç»Ÿä¸€å¤„ç†
+      name: this.animateName,     // å…¨å±€å”¯ä¸€å
+      contentMode: 'Contain',     // ç­‰æ¯”ç¼©æ”¾å¹¶å®Œæ•´æ˜¾ç¤ºï¼ˆCover ä¼šè£åˆ‡ï¼‰
+      path: this.petPath,         // åªå†™ rawfile æ–‡ä»¶å
+      context: this.context,      // è¯» rawfile å¿…éœ€
+      autoSkip: false             // ä¸è·³å¸§ï¼ŒåŠ¨ç”»é¡ºåºå®Œæ•´
+    });
+
+    // json è§£æå®Œæˆåæ‰èƒ½å®‰å…¨è°ƒç”¨ play / goToAndPlay
+    this.item.addEventListener('DOMLoaded', (_args: Object): void => {
+      // å¼‚æ­¥å›è°ƒå¿…é¡»é‡æ–°æ ¡éªŒï¼šç»„ä»¶å¯èƒ½å·²é”€æ¯ï¼Œæˆ–ç”¨æˆ·å·²ç»åˆ‡åˆ°åˆ«çš„åŠ¨ç”»
+      if (this.released || this.item === null || this.loadedPath !== this.petPath) {
+        return;
+      }
+      this.item.setSubframe(true);       // å…è®¸å°æ•°å¸§ï¼Œå®šä½æ›´ç²¾ç¡®
+      this.item.setSpeed(this.speed);
+      this.totalFrames = this.item.totalFrames;
+      this.frameRate = this.item.frameRate;
+      this.bindFrameListener();
+      const pending: number = this.pendingSeek;
+      if (pending >= 0) {
+        // åŠ è½½æœŸé—´ç”¨æˆ·å·²ç»ç‚¹è¿‡è·³å¸§ï¼Œè¿™é‡Œè¡¥ä¸Šï¼ˆæ­¤æ—¶ totalFrames æ‰æœ‰å€¼ï¼‰
+        this.seekTo(this.clampFrame(pending));
+      } else if (this.playing) {
+        this.item.play();
+      }
+    });
+  }
+
+  /** ç»‘å®šé€å¸§å›è°ƒï¼šæ‹¿åˆ°å½“å‰æ’­æ”¾åˆ°ç¬¬å‡ å¸§ */
+  private bindFrameListener(): void {
+    if (this.item === null) {
+      return;
+    }
+    if (this.onFrame !== null) {
+      this.item.removeEventListener('enterFrame', this.onFrame);
+    }
+    this.onFrame = (event: BMEnterFrameEvent): void => {
+      // æ¯å¸§éƒ½æ”¹ @State ä¼šè§¦å‘æ•´é¡µé‡ç»˜ï¼Œè¿™é‡Œé™åˆ¶åˆ° 200ms ä¸€æ¬¡
+      const now: number = Date.now();
+      if (now - this.lastUiMs < UI_FRAME_REFRESH_MS) {
+        return;
+      }
+      this.lastUiMs = now;
+      this.frame = Math.floor(event.currentTime);
+    };
+    this.item.addEventListener('enterFrame', this.onFrame);
+  }
+
+  /** åªå¸åŠ¨ç”»å®ä¾‹ï¼Œä¸æ ‡è®°æ•´ä¸ªç»„ä»¶é”€æ¯ï¼ˆåˆ‡æ¢ json æ—¶ç”¨ï¼‰ */
+  private teardown(): void {
+    if (this.item !== null) {
+      if (this.onFrame !== null) {
+        this.item.removeEventListener('enterFrame', this.onFrame);
+        this.onFrame = null;
+      }
+      this.item.removeEventListener('DOMLoaded');
+      this.item = null;
+    }
+    if (this.animateName.length > 0) {
+      lottie.destroy(this.animateName);
+    }
+    this.loadedPath = '';
+    this.frame = 0;
+    this.totalFrames = 0;
+    this.frameRate = 0;
+  }
+
+  // ==========================================================================
+  // UI
+  // ==========================================================================
+
+  build() {
+    Column({ space: 4 }) {
+      Canvas(this.ctx)
+        .width(this.petSize)
+        .height(this.petSize)
+        .backgroundColor(Color.Transparent)
+        // ç”»å¸ƒä¸å‚ä¸ç‚¹å‡»ï¼Œé¿å…æŒ¡ä½çˆ¶ç»„ä»¶æŒ‰é’®/æ‰‹åŠ¿
+        .hitTestBehavior(HitTestMode.None)
+        .onReady((): void => {
+          // onReady ä¹‹åç”»å¸ƒæ‰æœ‰æ­£ç¡®å°ºå¯¸ï¼Œæ‰èƒ½åŠ è½½åŠ¨ç”»
+          this.ctx.imageSmoothingEnabled = true;
+          this.ctx.imageSmoothingQuality = 'medium';
+          this.canvasReady = true;
+          if (this.item !== null) {
+            this.item.resize();   // å°ºå¯¸å˜åŒ–åé‡è®¾
+          } else {
+            this.load();
+          }
+        })
+
+      // è°ƒè¯•ä¿¡æ¯ï¼šèƒ½ç›´è§‚çœ‹åˆ°åŠ¨ç”»æ˜¯å¦çœŸçš„åœ¨è·‘
+      Text(`å¸§ ${this.frame} / ${this.totalFrames}`)
+        .fontSize(11)
+        .fontColor('#999999')
+
+      Text(`${this.frameRate} fps Â· ${this.speed}x`)
+        .fontSize(11)
+        .fontColor('#999999')
+    }
+    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Center)
+  }
+}
+ÀÔrD‘¬@ohos/lottieÔrE—ªassertions¨external¢id¤meta±moduleSideEffectsªresolvedByµsyntheticNamedExportsAÂÙC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\modules\full.jsAÃªoh-resolveÂ“ÔrF–§version¤fileªsourceRoot§sources¥names¨mappings¬PetLottie.js ‘­PetLottie.etsÜ¯–”   ” ” 3” 9”! ÌG”" ÌH’”   ” –”   ” ” ” ”  ” !’”   ”, ,–”   ” ” ” $” '”  (””   ” ” ” ‘”  ””4 .!”8 .%”9 .&”ÌB ./’”: /'”; /(’”8 0%”9 0&–” 4/” 43”4 4ÌK”5 4ÌL”9 4ÌP”: 4ÌQ˜” 5*” 5.”/ 5ÌF”0 5ÌG”4 5ÌK”5 5ÌL”= 5ÌT”> 5ÌU˜” 7-” 71” 72”( 7>”* 7Ì@”+ 7ÌA”9 7ÌO”; 7Ìl’” 9'” 9+’” ; ” ;"’” =” =!’” >!”  >&’” ?” ?#’” ÌAÌA” ÌAÌE’” ÌC” ÌC“” ÌE ” ÌE!” ÌE"‘” (’” 1”/ ÌA’” !”+ !&’”! #”# #’”  %2”! %3’” '5”# '9’” )0” )1’”# +8”$ +9’”$ ”+ &’”$ !”+ !’”& #”/ #’”% %”- %'’”$ '"”+ ')’”" ) ”' )%’”( +"”3 +-’” ” &’” ” &’” !” !’” !” !’” #” #’” #” #’” %” %'’” %” %'’” '"” ')’” '"” ')’” ) ” )%’” ) ” )%’” +"” +-’” +"” +-’” .” .’” .” .’” /” /’” /” /’” 0” 0’” 0” 0’” ÌG” ÌG—” ÌH” ÌH” ÌH	” ÌH” ÌH” ÌH” ÌH–” ÌI” ÌI” ÌI	” ÌI” ÌI” ÌI’” ÌJ” ÌJ’” ÌL” ÌL’” ÌM”( ÌM$—” ÌN” ÌN” ÌN	” ÌN” ÌN” ÌN” ÌN–” ÌO” ÌO” ÌO	” ÌO” ÌO” ÌO—” ÌP” ÌP” ÌP	” ÌP” ÌP” ÌP” ÌP—” ÌQ” ÌQ” ÌQ	” ÌQ” ÌQ”  ÌQ”! ÌQ’” ÌR” ÌR’” ÌT”ÌQ ÌTÌO’” ÌU” ÌU’” ÌV”ÌQ ÌVÌO’” ÌX” ÌX’” ÌY
+” ÌY–” ÌZ” ÌZ” ÌZ” ÌZ” ÌZ” ÌZ’” Ì[” Ì[‘”	 Ì\Ü ” Ì]” Ì]” Ì]” Ì]” Ì]” Ì]”! Ì]”" Ì]”, Ì](”0 Ì],”4 Ì]0”5 Ì]1”9 Ì]5”> Ì]:”ÌB Ì]>”ÌD Ì]Ì@’” Ì^” Ì^‘”	 Ì_–” Ì`” Ì`” Ì`	” Ì`” Ì`” Ì`’” Ìa” Ìa’” Ìc
+” Ìc˜” Ìd” Ìd” Ìd” Ìd” Ìd” Ìd” Ìd”  Ìd’” Ìe”7 Ìe1Ÿ” Ìf” Ìf
+” Ìf” Ìf” Ìf”  Ìf”$ Ìf”% Ìf”0 Ìf*”4 Ìf.”5 Ìf/”9 Ìf3”: Ìf4”ÌB Ìf<”ÌD Ìf>–” Ìg” Ìg” Ìg” Ìg” Ìg” Ìg‘” Ìh’” Ìi” Ìi‘”	 Ìj–” Ìk” Ìk” Ìk” Ìk” Ìk” Ìk˜” Ìl” Ìl
+” Ìl” Ìl” Ìl” Ìl” Ìl” Ìl‘”	 Ìm‘” Ìm˜” Ìn” Ìn
+” Ìn” Ìn” Ìn” Ìn” Ìn” Ìn‘”	 Ìo’” Ìp” Ìp’” Ìr
+” Ìr” Ìs” Ìs” Ìs” Ìs” Ìs” Ìs” Ìs”" Ìs”& Ìs"”' Ìs#”, Ìs(”/ Ìs+”0 Ìs,”2 Ìs.œ” Ìt” Ìt
+” Ìt” Ìt” Ìt” Ìt” Ìt”# Ìt”$ Ìt”) Ìt#”* Ìt$”+ Ìt%‘”	 Ìu’” Ìv” Ìv’” Ìx
+” Ìx’” Ìy”- Ìy)˜” Ìz” Ìz” Ìz” Ìz” Ìz” Ìz” Ìz”  Ìzœ” Ì{” Ì{
+” Ì{” Ì{” Ì{”! Ì{”" Ì{”# Ì{”% Ì{”) Ì{#”* Ì{$”+ Ì{%‘”	 Ì|’” Ì}” Ì}’” Ì” Ì’” Ì€
+” Ì€Ÿ” Ì” Ì” Ì	” Ì” Ì” Ì” Ì”# Ì”$ Ì ”( Ì$”) Ì%”2 Ì.”3 Ì/”4 Ì0”5 Ì1’” Ì‚” Ì‚‘” Ì„‘” Ì‡”” Ìˆ
+” Ìˆ” Ìˆ” Ìˆ"›” Ì‰” Ì‰
+” Ì‰” Ì‰” Ì‰” Ì‰” Ì‰"” Ì‰#”$ Ì‰(”% Ì‰)”& Ì‰*˜” ÌŠ” ÌŠ” ÌŠ” ÌŠ” ÌŠ”  ÌŠ”! ÌŠ”# ÌŠ›” Ì‹” Ì‹” Ì‹” Ì‹” Ì‹” Ì‹” Ì‹” Ì‹”" Ì‹”# Ì‹”$ Ì‹‘”	 ÌŒÜ ” Ì” Ì
+” Ì” Ì” Ì” Ì” Ì ” Ì!” Ì"”  Ì$”$ Ì(”% Ì)”* Ì.”+ Ì/”/ Ì3”0 Ì4”; Ì?”< ÌÌ@”? ÌÌC”Ì@ ÌÌD”ÌA ÌÌE”ÌB ÌÌFÜ ” Ì” Ì” Ì” Ì” Ì” Ì” Ì” Ì”! Ì”" Ì”% Ì!”& Ì"”' Ì#”) Ì%”, Ì(”- Ì)”. Ì*”/ Ì+’” Ì” Ì‘” Ì‘‘” Ì—”” Ì˜
+”
+ Ì˜” Ì˜” Ì˜” Ì™” Ì™” Ì™” Ì™” Ì™” Ì™” Ì™”" Ì™”& Ì™"”' Ì™#”2 Ì™.”6 Ì™2”7 Ì™3”9 Ì™5’” Ìš”ÌL ÌšÌF—” Ì›” Ì›
+” Ì›” Ì›” Ì›”$ Ì›”% Ì›—” Ìœ” Ìœ
+” Ìœ” Ìœ” Ìœ” Ìœ” Ìœ’” Ì” Ì‘”	 Ì˜” ÌŸ” ÌŸ” ÌŸ	” ÌŸ” ÌŸ” ÌŸ” ÌŸ” ÌŸ–” Ì ” Ì ” Ì ” Ì ” Ì ” Ì œ” Ì¡” Ì¡
+” Ì¡” Ì¡” Ì¡”! Ì¡”" Ì¡”' Ì¡!”) Ì¡#”- Ì¡'”. Ì¡(”/ Ì¡)‘”	 Ì¢‘” Ì¢œ” Ì£” Ì£
+” Ì£” Ì£” Ì£”! Ì£”" Ì£”' Ì£!”) Ì£#”- Ì£'”. Ì£(”/ Ì£)‘”	 Ì¤—” Ì¥” Ì¥” Ì¥	” Ì¥” Ì¥” Ì¥” Ì¥š” Ì¦” Ì¦” Ì¦	” Ì¦” Ì¦” Ì¦” Ì¦”  Ì¦”" Ì¦”# Ì¦’” Ì§” Ì§’” Ì©”ÌQ Ì©ÌO’” Ìª” Ìª’” Ì«”ÌQ Ì«ÌO’” Ì­”# Ì­!’” Ì®
+” Ì®Ÿ” Ì¯” Ì¯
+” Ì¯” Ì¯” Ì¯” Ì¯”! Ì¯%”" Ì¯&”) Ì¯-”* Ì¯.”: Ì¯>”< Ì¯Ì@”? Ì¯ÌC”Ì@ Ì¯ÌD”ÌA Ì¯ÌE” Ì°” Ì°” Ì°	” Ì°” Ì°”" Ì°”& Ì°"”* Ì°&”. Ì°*”/ Ì°+”2 Ì°.”4 Ì°0”6 Ì°2”7 Ì°3’” Ì±” Ì±‘” Ì³‘” Ì¸’” Ì¹
+” Ì¹Ü ” Ìº” Ìº” Ìº” Ìº” Ìº” Ìº” Ìº”" Ìº”# Ìº”. Ìº*”2 Ìº.”6 Ìº2”7 Ìº3”> Ìº:”? Ìº;”ÌE ÌºÌA”ÌJ ÌºÌF”ÌK ÌºÌG”ÌM ÌºÌI’” Ì»” Ì»‘”	 Ì¼–” Ì½” Ì½” Ì½	” Ì½” Ì½” Ì½—” Ì¾” Ì¾” Ì¾	” Ì¾” Ì¾” Ì¾” Ì¾–” Ì¿” Ì¿” Ì¿	” Ì¿” Ì¿” Ì¿™” ÌÁ” ÌÁ” ÌÁ	” ÌÁ” ÌÁ” ÌÁ” ÌÁ”& ÌÁ"”' ÌÁ#™” ÌÂ” ÌÂ” ÌÂ	” ÌÂ” ÌÂ” ÌÂ” ÌÂ”( ÌÂ$”) ÌÂ%–” ÌÃ” ÌÃ” ÌÃ” ÌÃ” ÌÃ” ÌÃ”” ÌÄ” ÌÄ” ÌÄ” ÌÄ”” ÌÅ” ÌÅ
+” ÌÅ” ÌÅ”” ÌÆ” ÌÆ” ÌÆ” ÌÆ–” ÌÇ” ÌÇ
+” ÌÇ” ÌÇ” ÌÇ”" ÌÇ”” ÌÈ” ÌÈ” ÌÈ”" ÌÈ–” ÌÉ” ÌÉ
+” ÌÉ” ÌÉ” ÌÉ” ÌÉ–” ÌÊ” ÌÊ” ÌÊ” ÌÊ” ÌÊ”! ÌÊ–” ÌË” ÌË” ÌË” ÌË” ÌË"”) ÌË/“”	 ÌÌ”
+ ÌÌ” ÌÌ’” ÌÎ”. ÌÎ*” ÌÏ” ÌÏ” ÌÏ	” ÌÏ” ÌÏ”" ÌÏ”# ÌÏ”. ÌÏ*”0 ÌÏ,”1 ÌÏ-”6 ÌÏ:”8 ÌÏÌB”: ÌÏÌD’” ÌĞ”- ÌĞ'Ü ” ÌÑ” ÌÑ
+” ÌÑ” ÌÑ” ÌÑ”! ÌÑ”% ÌÑ”& ÌÑ ”* ÌÑ$”/ ÌÑ)”3 ÌÑ-”7 ÌÑ1”; ÌÑ5”< ÌÑ6”ÌF ÌÑÌ@”ÌK ÌÑÌE”ÌO ÌÑÌI”ÌP ÌÑÌJ”ÌW ÌÑÌQ”ÌY ÌÑÌS’” ÌÒ” ÌÒ‘” ÌÓœ” ÌÔ” ÌÔ
+” ÌÔ” ÌÔ” ÌÔ”! ÌÔ”" ÌÔ”& ÌÔ ”' ÌÔ!”( ÌÔ"”) ÌÔ)”7 ÌÔ7œ” ÌÕ” ÌÕ
+” ÌÕ” ÌÕ” ÌÕ” ÌÕ” ÌÕ”# ÌÕ”$ ÌÕ”) ÌÕ#”* ÌÕ$”+ ÌÕ%›” ÌÖ” ÌÖ
+” ÌÖ” ÌÖ” ÌÖ”# ÌÖ”$ ÌÖ”( ÌÖ"”) ÌÖ#”4 ÌÖ.”5 ÌÖ/›” Ì×” Ì×
+” Ì×” Ì×” Ì×”! Ì×”" Ì×”& Ì× ”' Ì×!”0 Ì×*”1 Ì×+–” ÌØ” ÌØ
+” ÌØ”" ÌØ”$ ÌØ”% ÌØ˜” ÌÙ” ÌÙ” ÌÙ” ÌÙ”  ÌÙ"”! ÌÙ#”, ÌÙ.”- ÌÙ/–” ÌÚ” ÌÚ
+” ÌÚ” ÌÚ” ÌÚ” ÌÚ’” ÌÛ”8 ÌÛ0” ÌÜ” ÌÜ” ÌÜ” ÌÜ” ÌÜ”  ÌÜ”! ÌÜ”+ ÌÜ#”, ÌÜ$”3 ÌÜ+”4 ÌÜ,”5 ÌÜ-”6 ÌÜ.‘” Ìİ–” Ìİ” Ìİ” Ìİ” Ìİ”! Ìİ”# Ìİ˜” ÌŞ” ÌŞ” ÌŞ” ÌŞ” ÌŞ” ÌŞ”  ÌŞ”! ÌŞ‘” Ìß”” Ìà”	 Ìà”
+ Ìà” Ìà’” Ìá” Ìá’” Ìã” Ìã’” Ìä
+” Ìä˜” Ìå” Ìå” Ìå” Ìå” Ìå” Ìå” Ìå”  Ìå’” Ìæ” Ìæ‘”	 Ìç˜” Ìè” Ìè” Ìè” Ìè” Ìè” Ìè”! Ìè”# Ìè” Ìé” Ìé
+” Ìé” Ìé” Ìé”) Ìé#”* Ìé$”6 Ìé0”8 Ìé2”< Ìé6”= Ìé7”ÌD Ìé>”ÌE Ìé?”ÌF ÌéÌ@‘”	 Ìê™” Ìë” Ìë” Ìë	” Ìë” Ìë” Ìë” Ìë,” Ìë4”! Ìë6’” Ìì”1 Ìì+™” Ìí” Ìí” Ìí” Ìí” Ìí” Ìí”  Ìí"”" Ìí$”# Ìí%š” Ìî” Ìî
+” Ìî” Ìî” Ìî” Ìî”# Ìî”& Ìî ”9 Ìî3”; Ìî5’” Ìï” Ìï‘” Ìğ—” Ìñ” Ìñ
+” Ìñ” Ìñ” Ìñ” Ìñ”  Ìñ” Ìò” Ìò
+” Ìò” Ìò” Ìò” Ìò” Ìò”# Ìò”$ Ìò”) Ìò#”* Ìò$”5 Ìò/”6 Ìò0”7 Ìò1“” Ìó”	 Ìó”
+ Ìó” Ìô” Ìô” Ìô	” Ìô” Ìô”" Ìô”# Ìô”/ Ìô+”1 Ìô-”5 Ìô1”6 Ìô2”= Ìô9”> Ìô:”? Ìô;’” Ìõ” Ìõ’” Ì÷”' Ì÷%’” Ìø
+” Ìø˜” Ìù” Ìù” Ìù” Ìù” Ìù” Ìù” Ìù”  Ìù˜” Ìú” Ìú
+” Ìú” Ìú” Ìú”! Ìú”% Ìú”' Ìú!” Ìû” Ìû” Ìû” Ìû” Ìû”- Ìû%”. Ìû&”: Ìû2”< Ìû4”Ì@ Ìû8”ÌA Ìû9”ÌH ÌûÌ@”ÌI ÌûÌA”ÌJ ÌûÌB—” Ìü” Ìü” Ìü” Ìü” Ìü”# Ìü”$ Ìü‘” Ìıš” Ìş” Ìş
+” Ìş” Ìş” Ìş”) Ìş#”* Ìş$”5 Ìş/”6 Ìş0”7 Ìş1—” Ìÿ” Ìÿ
+” Ìÿ” Ìÿ” Ìÿ” Ìÿ” Ìÿ‘”	 Í š” Í” Í” Í” Í” Í” Í”# Í”& Í"”' Í#”) Í%š” Í” Í” Í” Í” Í” Í”  Í”+ Í%”, Í&”- Í'‘”	 Í—” Í” Í” Í	” Í” Í” Í” Í—” Í” Í” Í	” Í” Í” Í” Í—” Í” Í” Í	” Í” Í” Í” Í—” Í” Í” Í	” Í” Í” Í” Í’” Í” Í’” Í
+”ÌQ Í
+ÌO’” Í”	 Í’” Í”ÌQ ÍÌO‘” Í˜” Í” Í
+” Í” Í”! Í”# Í”$ Í”& Í˜” Í” Í
+” Í+”! Í+”" Í+”+ Í+”, Í+”2 Í+$˜” Í” Í
+” Í,” Í,” Í,”- Í,”. Í, ”4 Í,&–” Í” Í” Í” Í” Í”" Í˜” Í” Í” Í	” Í” Í” Í” Í”% Í˜” Í” Í” Í	” Í” Í” Í” Í”& Í˜” Í” Í” Í	”" Í”# Í”( Í”) Í”4 Í*˜” Í” Í” Í	”" Í”# Í”. Í$”/ Í%”3 Í)—” Í” Í” Í	” Í” Í” Í”  Í’” Í
+”, Í&™” Í
+” Í” Í” Í” Í”. Í(”1 Í+”5 Í/”6 Í0™” Í
+” Í” Í” Í” Í”. Í(”1 Í+”9 Í3”: Í4—” Í
+” Í” Í”  Í”# Í”' Í!”( Í"˜” Í
+” Í” Í” Í” Í”" Í”& Í ”( Í"š” Í” Í” Í” Í” Í”$ Í”& Í”' Í”( Í"”2 Í,‘” Í‘” Í–” Í” Í” Í” Í” Í”  Í‘” Í’” Í ” Í 	’” Í” Í’” Í"”! Í"œ” Í#” Í#
+” Í#” Í#”! Í#”" Í#”' Í#”- Í# ”1 Í#$”2 Í#%”= Í#0”? Í#2’” Í"”! Í"–” Í#” Í#
+” Í$	” Í$” Í$” Í$’” Í"”! Í"–” Í#” Í#
+” Í%	” Í%” Í%”$ Í%’” Í"” Í"’” Í#” Í#
+œ” Í'” Í'
+” Í'” Í'” Í'”  Í'”) Í'”3 Í'&”7 Í'*”8 Í'+”= Í'0”Ì@ Í'3–” Í'” Í'
+” Í(	” Í(” Í(” Í(–” Í'” Í'
+” Í)	” Í)” Í)”$ Í)’” Í'” Í'
+’” Í” Í
+‘” Í-ÔrG–§version¤file§sources®sourcesContent¥names¨mappingsÀ‘À‘ÀÜ´‘”    ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”  	 ‘”  
+ ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”    ‘”  ! ‘”  " ‘”  # ‘”  $ ‘”  % ‘”  & ‘”  ' ‘”  ( ‘”  ) ‘”  * ‘”  + ‘”  , ‘”  - ‘”  . ‘”  / ‘”  0 ‘”  1 ‘”  2 ‘”  3 ‘”  4 ‘”  5 ‘”  6 ‘”  7 ‘”  8 ‘”  9 ‘”  : ‘”  ; ‘”  < ‘”  = ‘”  > ‘”  ? ‘”  Ì@ ‘”  ÌA ‘”  ÌB ‘”  ÌC ‘”  ÌD ‘”  ÌE ‘”  ÌF ‘”  ÌG ‘”  ÌH ‘”  ÌI ‘”  ÌJ ‘”  ÌK ‘”  ÌL ‘”  ÌM ‘”  ÌN ‘”  ÌO ‘”  ÌP ‘”  ÌQ ‘”  ÌR ‘”  ÌS ‘”  ÌT ‘”  ÌU ‘”  ÌV ‘”  ÌW ‘”  ÌX ‘”  ÌY ‘”  ÌZ ‘”  Ì[ ‘”  Ì\ ‘”  Ì] ‘”  Ì^ ‘”  Ì_ ‘”  Ì` ‘”  Ìa ‘”  Ìb ‘”  Ìc ‘”  Ìd ‘”  Ìe ‘”  Ìf ‘”  Ìg ‘”  Ìh ‘”  Ìi ‘”  Ìj ‘”  Ìk ‘”  Ìl ‘”  Ìm ‘”  Ìn ‘”  Ìo ‘”  Ìp ‘”  Ìq ‘”  Ìr ‘”  Ìs ‘”  Ìt ‘”  Ìu ‘”  Ìv ‘”  Ìw ‘”  Ìx ‘”  Ìy ‘”  Ìz ‘”  Ì{ ‘”  Ì| ‘”  Ì} ‘”  Ì~ ‘”  Ì ‘”  Ì€ ‘”  Ì ‘”  Ì‚ ‘”  Ìƒ ‘”  Ì„ ‘”  Ì… ‘”  Ì† ‘”  Ì‡ ‘”  Ìˆ ‘”  Ì‰ ‘”  ÌŠ ‘”  Ì‹ ‘”  ÌŒ ‘”  Ì ‘”  Ì ‘”  Ì ‘”  Ì ‘”  Ì‘ ‘”  Ì’ ‘”  Ì“ ‘”  Ì” ‘”  Ì• ‘”  Ì– ‘”  Ì— ‘”  Ì˜ ‘”  Ì™ ‘”  Ìš ‘”  Ì› ‘”  Ìœ ‘”  Ì ‘”  Ì ‘”  ÌŸ ‘”  Ì  ‘”  Ì¡ ‘”  Ì¢ ‘”  Ì£ ‘”  Ì¤ ‘”  Ì¥ ‘”  Ì¦ ‘”  Ì§ ‘”  Ì¨ ‘”  Ì© ‘”  Ìª ‘”  Ì« ‘”  Ì¬ ‘”  Ì­ ‘”  Ì® ‘”  Ì¯ ‘”  Ì° ‘”  Ì± ‘”  Ì² ‘”  Ì³ ‘”  Ì´ ‘”  Ìµ ‘”  Ì¶ ‘”  Ì· ‘”  Ì¸ ‘”  Ì¹ ‘”  Ìº ‘”  Ì» ‘”  Ì¼ ‘”  Ì½ ‘”  Ì¾ ‘”  Ì¿ ‘”  ÌÀ ‘”  ÌÁ ‘”  ÌÂ ‘”  ÌÃ ‘”  ÌÄ ‘”  ÌÅ ‘”  ÌÆ ‘”  ÌÇ ‘”  ÌÈ ‘”  ÌÉ ‘”  ÌÊ ‘”  ÌË ‘”  ÌÌ ‘”  ÌÍ ‘”  ÌÎ ‘”  ÌÏ ‘”  ÌĞ ‘”  ÌÑ ‘”  ÌÒ ‘”  ÌÓ ‘”  ÌÔ ‘”  ÌÕ ‘”  ÌÖ ‘”  Ì× ‘”  ÌØ ‘”  ÌÙ ‘”  ÌÚ ‘”  ÌÛ ‘”  ÌÜ ‘”  Ìİ ‘”  ÌŞ ‘”  Ìß ‘”  Ìà ‘”  Ìá ‘”  Ìâ ‘”  Ìã ‘”  Ìä ‘”  Ìå ‘”  Ìæ ‘”  Ìç ‘”  Ìè ‘”  Ìé ‘”  Ìê ‘”  Ìë ‘”  Ìì ‘”  Ìí ‘”  Ìî ‘”  Ìï ‘”  Ìğ ‘”  Ìñ ‘”  Ìò ‘”  Ìó ‘”  Ìô ‘”  Ìõ ‘”  Ìö ‘”  Ì÷ ‘”  Ìø ‘”  Ìù ‘”  Ìú ‘”  Ìû ‘”  Ìü ‘”  Ìı ‘”  Ìş ‘”  Ìÿ ‘”  Í  ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í	 ‘”  Í
+ ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í  ‘”  Í! ‘”  Í" ‘”  Í# ‘”  Í$ ‘”  Í% ‘”  Í& ‘”  Í' ‘”  Í( ‘”  Í) ‘”  Í* ‘”  Í+ ‘”  Í, ‘”  Í- ‘”  Í. ‘”  Í/ ‘”  Í0 ‘”  Í1 ‘”  Í2 ‘”  Í3 ‘”  Í4 ‘”  Í5 ‘”  Í6 ‘”  Í7 ‘”  Í8 ‘”  Í9 ‘”  Í: ‘”  Í; ‘”  Í< ‘”  Í= ‘”  Í> ‘”  Í? ‘”  Í@ ‘”  ÍA ‘”  ÍB ‘”  ÍC ‘”  ÍD ‘”  ÍE ‘”  ÍF ‘”  ÍG ‘”  ÍH ‘”  ÍI ‘”  ÍJ ‘”  ÍK ‘”  ÍL ‘”  ÍM ‘”  ÍN ‘”  ÍO ‘”  ÍP ‘”  ÍQ ‘”  ÍR ‘”  ÍS ‘”  ÍT ‘”  ÍU ‘”  ÍV ‘”  ÍW ‘”  ÍX ‘”  ÍY ‘”  ÍZ ‘”  Í[ ‘”  Í\ ‘”  Í] ‘”  Í^ ‘”  Í_ ‘”  Í` ‘”  Ía ‘”  Íb ‘”  Íc ‘”  Íd ‘”  Íe ‘”  Íf ‘”  Íg ‘”  Íh ‘”  Íi ‘”  Íj ‘”  Ík ‘”  Íl ‘”  Ím ‘”  Ín ‘”  Ío ‘”  Íp ‘”  Íq ‘”  Ír ‘”  Ís ‘”  Ít ‘”  Íu ‘”  Ív ‘”  Íw ‘”  Íx ‘”  Íy ‘”  Íz ‘”  Í{ ‘”  Í| ‘”  Í} ‘”  Í~ ‘”  Í ‘”  Í€ ‘”  Í ‘”  Í‚ ‘”  Íƒ ‘”  Í„ ‘”  Í… ‘”  Í† ‘”  Í‡ ‘”  Íˆ ‘”  Í‰ ‘”  ÍŠ ‘”  Í‹ ‘”  ÍŒ ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í‘ ‘”  Í’ ‘”  Í“ ‘”  Í” ‘”  Í• ‘”  Í– ‘”  Í— ‘”  Í˜ ‘”  Í™ ‘”  Íš ‘”  Í› ‘”  Íœ ‘”  Í ‘”  Í ‘”  ÍŸ ‘”  Í  ‘”  Í¡ ‘”  Í¢ ‘”  Í£ ‘”  Í¤ ‘”  Í¥ ‘”  Í¦ ‘”  Í§ ‘”  Í¨ ‘”  Í© ‘”  Íª ‘”  Í« ‘”  Í¬ ‘”  Í­ ‘”  Í® ‘”  Í¯ ‘”  Í° ‘”  Í± ‘”  Í² ‘”  Í³ ÔrH’§missing¦pluginÃ¦genAbcÂÔ  ÔrI”²dynamicImportCache¹exportAllDeclarationCache»exportNamedDeclarationCache«importCache‘ÔrJ–¤type¥start£end«declarationªspecifiers¦source¶ExportNamedDeclarationÍ"Í<9ÔrK–¤type¥start£end¢idªsuperClass¤body°ClassDeclarationÍ)Í<9ÔrL”¤type¥start£end¤nameªIdentifierÍ/Í8©PetLottieLªIdentifierÍAÍG¦ViewPUÔrM”¤type¥start£end¤body©ClassBodyÍHÍ<9Ü (ÔrN˜¤type¥start£end¦static¨computed£key¤kind¥value°MethodDefinitionÍOÍ	1ÂÂLªIdentifierÍOÍZ«constructor«constructorÔrO™¤type¥start£end¢idªexpression©generator¥async¦params¤body²FunctionExpressionÍZÍ	1ÀÂÂÂ–LªIdentifierÍ[Ía¦parentLªIdentifierÍcÍi¦paramsLªIdentifierÍkÍy®__localStorageÔrP•¤type¥start£end¤left¥right±AssignmentPatternÍ{Í†LªIdentifierÍ{Í¦elmtIdÔrQ–¤type¥start£end¨operator¦prefix¨argument¯UnaryExpressionÍ„Í†¡-ÃÔrR•¤type¥start£end¥value£raw§LiteralÍ…Í†¡1P±AssignmentPatternÍˆÍ LªIdentifierÍˆÍ”¬paramsLambdaLªIdentifierÍ—Í ©undefinedLªIdentifierÍ¢Í«©extraInfoM®BlockStatementÍ­Í	1Ü ÔrS”¤type¥start£endªexpression³ExpressionStatementÍ¸ÍéÔrT–¤type¥start£end¦callee©arguments¨optional®CallExpressionÍ¸ÍèÔrU“¤type¥start£end¥SuperÍ¸Í½”LªIdentifierÍ¾ÍÄ¦parentLªIdentifierÍÆÍÔ®__localStorageLªIdentifierÍÖÍÜ¦elmtIdLªIdentifierÍŞÍç©extraInfoÂÔrV–¤type¥start£end¤testªconsequent©alternate«IfStatementÍóÍZÔrW–¤type¥start£end¤left¨operator¥right°BinaryExpressionÍ÷ÍQ¯UnaryExpressionÍ÷Í
+¦typeofÃLªIdentifierÍşÍ
+¬paramsLambda£===R§LiteralÍÍ¨functionª"function"M®BlockStatementÍÍZ‘S³ExpressionStatementÍ*ÍOÔrX–¤type¥start£end¨operator¤left¥right´AssignmentExpressionÍ*ÍN¡=ÔrY—¤type¥start£end¦object¨property¨computed¨optional°MemberExpressionÍ*Í?U®ThisExpressionÍ*Í.LªIdentifierÍ/Í?°paramsGenerator_ÂÂLªIdentifierÍBÍN¬paramsLambdaÀS³ExpressionStatementÍdÍ¸X´AssignmentExpressionÍdÍ·¡=Y°MemberExpressionÍdÍrU®ThisExpressionÍdÍhLªIdentifierÍiÍr©__petPathÂÂÔrZ•¤type¥start£end¦callee©arguments­NewExpressionÍuÍ·LªIdentifierÍyÍ–½SynchedPropertySimpleOneWayPU“Y°MemberExpressionÍ—Í¥LªIdentifierÍ—Í¦paramsLªIdentifierÍÍ¥§petPathÂÂU®ThisExpressionÍ§Í«R§LiteralÍ­Í¶§petPath©"petPath"S³ExpressionStatementÍÂÍX´AssignmentExpressionÍÂÍ¡=Y°MemberExpressionÍÂÍĞU®ThisExpressionÍÂÍÆLªIdentifierÍÇÍĞ©__petSizeÂÂZ­NewExpressionÍÓÍLªIdentifierÍ×Íô½SynchedPropertySimpleOneWayPU“Y°MemberExpressionÍõÍLªIdentifierÍõÍû¦paramsLªIdentifierÍüÍ§petSizeÂÂU®ThisExpressionÍÍ	R§LiteralÍÍ§petSize©"petSize"S³ExpressionStatementÍ ÍzX´AssignmentExpressionÍ Íy¡=Y°MemberExpressionÍ Í0U®ThisExpressionÍ Í$LªIdentifierÍ%Í0«__frameTickÂÂZ­NewExpressionÍ3ÍyLªIdentifierÍ7ÍT½SynchedPropertySimpleOneWayPU“Y°MemberExpressionÍUÍeLªIdentifierÍUÍ[¦paramsLªIdentifierÍ\Íe©frameTickÂÂU®ThisExpressionÍgÍkR§LiteralÍmÍx©frameTick«"frameTick"S³ExpressionStatementÍ„ÍÛX´AssignmentExpressionÍ„ÍÚ¡=Y°MemberExpressionÍ„Í“U®ThisExpressionÍ„ÍˆLªIdentifierÍ‰Í“ª__seekTickÂÂZ­NewExpressionÍ–ÍÚLªIdentifierÍšÍ·½SynchedPropertySimpleOneWayPU“Y°MemberExpressionÍ¸ÍÇLªIdentifierÍ¸Í¾¦paramsLªIdentifierÍ¿ÍÇ¨seekTickÂÂU®ThisExpressionÍÉÍÍR§LiteralÍÏÍÙ¨seekTickª"seekTick"S³ExpressionStatementÍåÍ9X´AssignmentExpressionÍåÍ8¡=Y°MemberExpressionÍåÍóU®ThisExpressionÍåÍéLªIdentifierÍêÍó©__playingÂÂZ­NewExpressionÍöÍ8LªIdentifierÍúÍ½SynchedPropertySimpleOneWayPU“Y°MemberExpressionÍÍ&LªIdentifierÍÍ¦paramsLªIdentifierÍÍ&§playingÂÂU®ThisExpressionÍ(Í,R§LiteralÍ.Í7§playing©"playing"S³ExpressionStatementÍCÍ‘X´AssignmentExpressionÍCÍ¡=Y°MemberExpressionÍCÍOU®ThisExpressionÍCÍGLªIdentifierÍHÍO§__speedÂÂZ­NewExpressionÍRÍLªIdentifierÍVÍs½SynchedPropertySimpleOneWayPU“Y°MemberExpressionÍtÍ€LªIdentifierÍtÍz¦paramsLªIdentifierÍ{Í€¥speedÂÂU®ThisExpressionÍ‚Í†R§LiteralÍˆÍ¥speed§"speed"S³ExpressionStatementÍ›ÍûX´AssignmentExpressionÍ›Íú¡=Y°MemberExpressionÍ›Í­U®ThisExpressionÍ›ÍŸLªIdentifierÍ Í­­__restartTickÂÂZ­NewExpressionÍ°ÍúLªIdentifierÍ´ÍÑ½SynchedPropertySimpleOneWayPU“Y°MemberExpressionÍÒÍäLªIdentifierÍÒÍØ¦paramsLªIdentifierÍÙÍä«restartTickÂÂU®ThisExpressionÍæÍêR§LiteralÍìÍù«restartTick­"restartTick"S³ExpressionStatementÍÍPX´AssignmentExpressionÍÍO¡=Y°MemberExpressionÍÍU®ThisExpressionÍÍ	LªIdentifierÍ
+Í§__frameÂÂZ­NewExpressionÍÍOLªIdentifierÍÍ0¸ObservedPropertySimplePU“Y°MemberExpressionÍ1Í?U®ThisExpressionÍ1Í5LªIdentifierÍ6Í?©frameTickÂÂU®ThisExpressionÍAÍER§LiteralÍGÍN¥frame§"frame"S³ExpressionStatementÍZÍ¤X´AssignmentExpressionÍZÍ£¡=Y°MemberExpressionÍZÍlU®ThisExpressionÍZÍ^LªIdentifierÍ_Íl­__totalFramesÂÂZ­NewExpressionÍoÍ£LªIdentifierÍsÍ‹¸ObservedPropertySimplePU“R§LiteralÍŒÍ ¡0U®ThisExpressionÍÍ“R§LiteralÍ•Í¢«totalFrames­"totalFrames"S³ExpressionStatementÍ®ÍôX´AssignmentExpressionÍ®Íó¡=Y°MemberExpressionÍ®Í¾U®ThisExpressionÍ®Í²LªIdentifierÍ³Í¾«__frameRateÂÂZ­NewExpressionÍÁÍóLªIdentifierÍÅÍİ¸ObservedPropertySimplePU“R§LiteralÍŞÍß ¡0U®ThisExpressionÍáÍåR§LiteralÍçÍò©frameRate«"frameRate"S³ExpressionStatementÍşÍ1X´AssignmentExpressionÍşÍ0¡=Y°MemberExpressionÍşÍU®ThisExpressionÍşÍLªIdentifierÍÍ¨settingsÂÂZ­NewExpressionÍÍ0LªIdentifierÍÍ*¸RenderingContextSettings‘R§LiteralÍ+Í/Ã¤trueS³ExpressionStatementÍ;ÍrX´AssignmentExpressionÍ;Íq¡=Y°MemberExpressionÍ;ÍCU®ThisExpressionÍ;Í?LªIdentifierÍ@ÍC£ctxÂÂZ­NewExpressionÍFÍqLªIdentifierÍJÍb¸CanvasRenderingContext2D‘Y°MemberExpressionÍcÍpU®ThisExpressionÍcÍgLªIdentifierÍhÍp¨settingsÂÂS³ExpressionStatementÍ|Í°X´AssignmentExpressionÍ|Í¯¡=Y°MemberExpressionÍ|ÍˆU®ThisExpressionÍ|Í€LªIdentifierÍÍˆ§contextÂÂT®CallExpressionÍ‹Í¯Y°MemberExpressionÍ‹Í­T®CallExpressionÍ‹ÍY°MemberExpressionÍ‹ÍœU®ThisExpressionÍ‹ÍLªIdentifierÍÍœ¬getUIContextÂÂÂLªIdentifierÍŸÍ­®getHostContextÂÂÂS³ExpressionStatementÍºÍËX´AssignmentExpressionÍºÍÊ¡=Y°MemberExpressionÍºÍÃU®ThisExpressionÍºÍ¾LªIdentifierÍ¿ÍÃ¤itemÂÂR§LiteralÍÆÍÊÀ¤nullS³ExpressionStatementÍÕÍëX´AssignmentExpressionÍÕÍê¡=Y°MemberExpressionÍÕÍåU®ThisExpressionÍÕÍÙLªIdentifierÍÚÍå«animateNameÂÂR§LiteralÍèÍê ¢''S³ExpressionStatementÍõÍ
+X´AssignmentExpressionÍõÍ	¡=Y°MemberExpressionÍõÍU®ThisExpressionÍõÍùLªIdentifierÍúÍªloadedPathÂÂR§LiteralÍÍ	 ¢''S³ExpressionStatementÍÍ-X´AssignmentExpressionÍÍ,¡=Y°MemberExpressionÍÍ$U®ThisExpressionÍÍLªIdentifierÍÍ$«canvasReadyÂÂR§LiteralÍ'Í,Â¥falseS³ExpressionStatementÍ7ÍMX´AssignmentExpressionÍ7ÍL¡=Y°MemberExpressionÍ7ÍDU®ThisExpressionÍ7Í;LªIdentifierÍ<ÍD¨releasedÂÂR§LiteralÍGÍLÂ¥falseS³ExpressionStatementÍWÍkX´AssignmentExpressionÍWÍj¡=Y°MemberExpressionÍWÍcU®ThisExpressionÍWÍ[LªIdentifierÍ\Íc§onFrameÂÂR§LiteralÍfÍjÀ¤nullS³ExpressionStatementÍuÍ‡X´AssignmentExpressionÍuÍ†¡=Y°MemberExpressionÍuÍ‚U®ThisExpressionÍuÍyLªIdentifierÍzÍ‚¨lastUiMsÂÂR§LiteralÍ…Í† ¡0S³ExpressionStatementÍ‘Í§X´AssignmentExpressionÍ‘Í¦¡=Y°MemberExpressionÍ‘Í¡U®ThisExpressionÍ‘Í•LªIdentifierÍ–Í¡«pendingSeekÂÂQ¯UnaryExpressionÍ¤Í¦¡-ÃR§LiteralÍ¥Í¦¡1S³ExpressionStatementÍ±ÍØT®CallExpressionÍ±Í×Y°MemberExpressionÍ±ÍÏU®ThisExpressionÍ±ÍµLªIdentifierÍ¶ÍÏ¹setInitiallyProvidedValueÂÂ‘LªIdentifierÍĞÍÖ¦paramsÂS³ExpressionStatementÍâÍT®CallExpressionÍâÍY°MemberExpressionÍâÍóU®ThisExpressionÍâÍæLªIdentifierÍçÍó¬declareWatchÂÂ’R§LiteralÍôÍı§petPath©"petPath"Y°MemberExpressionÍÿÍU®ThisExpressionÍÿÍLªIdentifierÍÍ¬onPathChangeÂÂÂS³ExpressionStatementÍÍMT®CallExpressionÍÍLY°MemberExpressionÍÍ-U®ThisExpressionÍÍ LªIdentifierÍ!Í-¬declareWatchÂÂ’R§LiteralÍ.Í8¨seekTickª"seekTick"Y°MemberExpressionÍ:ÍKU®ThisExpressionÍ:Í>LªIdentifierÍ?ÍK¬onSeekChangeÂÂÂS³ExpressionStatementÍWÍŠT®CallExpressionÍWÍ‰Y°MemberExpressionÍWÍhU®ThisExpressionÍWÍ[LªIdentifierÍ\Íh¬declareWatchÂÂ’R§LiteralÍiÍr§playing©"playing"Y°MemberExpressionÍtÍˆU®ThisExpressionÍtÍxLªIdentifierÍyÍˆ¯onPlayingChangeÂÂÂS³ExpressionStatementÍ”ÍÃT®CallExpressionÍ”ÍÂY°MemberExpressionÍ”Í¥U®ThisExpressionÍ”Í˜LªIdentifierÍ™Í¥¬declareWatchÂÂ’R§LiteralÍ¦Í­¥speed§"speed"Y°MemberExpressionÍ¯ÍÁU®ThisExpressionÍ¯Í³LªIdentifierÍ´ÍÁ­onSpeedChangeÂÂÂS³ExpressionStatementÍÍÍ	T®CallExpressionÍÍÍ	Y°MemberExpressionÍÍÍŞU®ThisExpressionÍÍÍÑLªIdentifierÍÒÍŞ¬declareWatchÂÂ’R§LiteralÍßÍì«restartTick­"restartTick"Y°MemberExpressionÍîÍ	U®ThisExpressionÍîÍòLªIdentifierÍóÍ	¯onRestartChangeÂÂÂS³ExpressionStatementÍ	Í	*T®CallExpressionÍ	Í	)Y°MemberExpressionÍ	Í	'U®ThisExpressionÍ	Í	LªIdentifierÍ	Í	'´finalizeConstructionÂÂÂN°MethodDefinitionÍ	7Í²ÂÂLªIdentifierÍ	7Í	P¹setInitiallyProvidedValue¦methodO²FunctionExpressionÍ	PÍ²ÀÂÂÂ‘LªIdentifierÍ	QÍ	W¦paramsM®BlockStatementÍ	YÍ²Ü V«IfStatementÍ	dÍ	ÅW°BinaryExpressionÍ	hÍ	„Y°MemberExpressionÍ	hÍ	vLªIdentifierÍ	hÍ	n¦paramsLªIdentifierÍ	oÍ	v§petPathÂÂ£===LªIdentifierÍ	{Í	„©undefinedM®BlockStatementÍ	†Í	Å‘S³ExpressionStatementÍ	•Í	ºT®CallExpressionÍ	•Í	¹Y°MemberExpressionÍ	•Í	§Y°MemberExpressionÍ	•Í	£U®ThisExpressionÍ	•Í	™LªIdentifierÍ	šÍ	£©__petPathÂÂLªIdentifierÍ	¤Í	§£setÂÂ‘R§LiteralÍ	¨Í	¸®CuteTiger.json°'CuteTiger.json'ÂÀV«IfStatementÍ	ÏÍ
+,W°BinaryExpressionÍ	ÓÍ	ïY°MemberExpressionÍ	ÓÍ	áLªIdentifierÍ	ÓÍ	Ù¦paramsLªIdentifierÍ	ÚÍ	á§petSizeÂÂ£===LªIdentifierÍ	æÍ	ï©undefinedM®BlockStatementÍ	ñÍ
+,‘S³ExpressionStatementÍ
+ Í
+!T®CallExpressionÍ
+ Í
+ Y°MemberExpressionÍ
+ Í
+Y°MemberExpressionÍ
+ Í
+U®ThisExpressionÍ
+ Í
+LªIdentifierÍ
+Í
+©__petSizeÂÂLªIdentifierÍ
+Í
+£setÂÂ‘LªIdentifierÍ
+Í
+¬DEFAULT_SIZEÂÀV«IfStatementÍ
+6Í
+W°BinaryExpressionÍ
+:Í
+XY°MemberExpressionÍ
+:Í
+JLªIdentifierÍ
+:Í
+@¦paramsLªIdentifierÍ
+AÍ
+J©frameTickÂÂ£===LªIdentifierÍ
+OÍ
+X©undefinedM®BlockStatementÍ
+ZÍ
+‘S³ExpressionStatementÍ
+iÍ
+‚T®CallExpressionÍ
+iÍ
+Y°MemberExpressionÍ
+iÍ
+}Y°MemberExpressionÍ
+iÍ
+yU®ThisExpressionÍ
+iÍ
+mLªIdentifierÍ
+nÍ
+y«__frameTickÂÂLªIdentifierÍ
+zÍ
+}£setÂÂ‘R§LiteralÍ
+~Í
+€2¢50ÂÀV«IfStatementÍ
+—Í
+ëW°BinaryExpressionÍ
+›Í
+¸Y°MemberExpressionÍ
+›Í
+ªLªIdentifierÍ
+›Í
+¡¦paramsLªIdentifierÍ
+¢Í
+ª¨seekTickÂÂ£===LªIdentifierÍ
+¯Í
+¸©undefinedM®BlockStatementÍ
+ºÍ
+ë‘S³ExpressionStatementÍ
+ÉÍ
+àT®CallExpressionÍ
+ÉÍ
+ßY°MemberExpressionÍ
+ÉÍ
+ÜY°MemberExpressionÍ
+ÉÍ
+ØU®ThisExpressionÍ
+ÉÍ
+ÍLªIdentifierÍ
+ÎÍ
+Øª__seekTickÂÂLªIdentifierÍ
+ÙÍ
+Ü£setÂÂ‘R§LiteralÍ
+İÍ
+Ş ¡0ÂÀV«IfStatementÍ
+õÍJW°BinaryExpressionÍ
+ùÍY°MemberExpressionÍ
+ùÍLªIdentifierÍ
+ùÍ
+ÿ¦paramsLªIdentifierÍ Í§playingÂÂ£===LªIdentifierÍÍ©undefinedM®BlockStatementÍÍJ‘S³ExpressionStatementÍ&Í?T®CallExpressionÍ&Í>Y°MemberExpressionÍ&Í8Y°MemberExpressionÍ&Í4U®ThisExpressionÍ&Í*LªIdentifierÍ+Í4©__playingÂÂLªIdentifierÍ5Í8£setÂÂ‘R§LiteralÍ9Í=Ã¤trueÂÀV«IfStatementÍTÍ¢W°BinaryExpressionÍXÍrY°MemberExpressionÍXÍdLªIdentifierÍXÍ^¦paramsLªIdentifierÍ_Íd¥speedÂÂ£===LªIdentifierÍiÍr©undefinedM®BlockStatementÍtÍ¢‘S³ExpressionStatementÍƒÍ—T®CallExpressionÍƒÍ–Y°MemberExpressionÍƒÍ“Y°MemberExpressionÍƒÍU®ThisExpressionÍƒÍ‡LªIdentifierÍˆÍ§__speedÂÂLªIdentifierÍÍ“£setÂÂ‘R§LiteralÍ”Í•¡1ÂÀV«IfStatementÍ¬ÍW°BinaryExpressionÍ°ÍĞY°MemberExpressionÍ°ÍÂLªIdentifierÍ°Í¶¦paramsLªIdentifierÍ·ÍÂ«restartTickÂÂ£===LªIdentifierÍÇÍĞ©undefinedM®BlockStatementÍÒÍ‘S³ExpressionStatementÍáÍûT®CallExpressionÍáÍúY°MemberExpressionÍáÍ÷Y°MemberExpressionÍáÍóU®ThisExpressionÍáÍåLªIdentifierÍæÍó­__restartTickÂÂLªIdentifierÍôÍ÷£setÂÂ‘R§LiteralÍøÍù ¡0ÂÀV«IfStatementÍÍdW°BinaryExpressionÍÍ.Y°MemberExpressionÍÍ LªIdentifierÍÍ¦paramsLªIdentifierÍÍ ¥frameÂÂ£!==LªIdentifierÍ%Í.©undefinedM®BlockStatementÍ0Íd‘S³ExpressionStatementÍ?ÍYX´AssignmentExpressionÍ?ÍX¡=Y°MemberExpressionÍ?ÍIU®ThisExpressionÍ?ÍCLªIdentifierÍDÍI¥frameÂÂY°MemberExpressionÍLÍXLªIdentifierÍLÍR¦paramsLªIdentifierÍSÍX¥frameÂÂÀV«IfStatementÍnÍÔW°BinaryExpressionÍrÍ’Y°MemberExpressionÍrÍ„LªIdentifierÍrÍx¦paramsLªIdentifierÍyÍ„«totalFramesÂÂ£!==LªIdentifierÍ‰Í’©undefinedM®BlockStatementÍ”ÍÔ‘S³ExpressionStatementÍ£ÍÉX´AssignmentExpressionÍ£ÍÈ¡=Y°MemberExpressionÍ£Í³U®ThisExpressionÍ£Í§LªIdentifierÍ¨Í³«totalFramesÂÂY°MemberExpressionÍ¶ÍÈLªIdentifierÍ¶Í¼¦paramsLªIdentifierÍ½ÍÈ«totalFramesÂÂÀV«IfStatementÍŞÍ>W°BinaryExpressionÍâÍ Y°MemberExpressionÍâÍòLªIdentifierÍâÍè¦paramsLªIdentifierÍéÍò©frameRateÂÂ£!==LªIdentifierÍ÷Í ©undefinedM®BlockStatementÍÍ>‘S³ExpressionStatementÍÍ3X´AssignmentExpressionÍÍ2¡=Y°MemberExpressionÍÍU®ThisExpressionÍÍLªIdentifierÍÍ©frameRateÂÂY°MemberExpressionÍ"Í2LªIdentifierÍ"Í(¦paramsLªIdentifierÍ)Í2©frameRateÂÂÀV«IfStatementÍHÍ¥W°BinaryExpressionÍLÍiY°MemberExpressionÍLÍ[LªIdentifierÍLÍR¦paramsLªIdentifierÍSÍ[¨settingsÂÂ£!==LªIdentifierÍ`Íi©undefinedM®BlockStatementÍkÍ¥‘S³ExpressionStatementÍzÍšX´AssignmentExpressionÍzÍ™¡=Y°MemberExpressionÍzÍ‡U®ThisExpressionÍzÍ~LªIdentifierÍÍ‡¨settingsÂÂY°MemberExpressionÍŠÍ™LªIdentifierÍŠÍ¦paramsLªIdentifierÍ‘Í™¨settingsÂÂÀV«IfStatementÍ¯ÍıW°BinaryExpressionÍ³ÍËY°MemberExpressionÍ³Í½LªIdentifierÍ³Í¹¦paramsLªIdentifierÍºÍ½£ctxÂÂ£!==LªIdentifierÍÂÍË©undefinedM®BlockStatementÍÍÍı‘S³ExpressionStatementÍÜÍòX´AssignmentExpressionÍÜÍñ¡=Y°MemberExpressionÍÜÍäU®ThisExpressionÍÜÍàLªIdentifierÍáÍä£ctxÂÂY°MemberExpressionÍçÍñLªIdentifierÍçÍí¦paramsLªIdentifierÍîÍñ£ctxÂÂÀV«IfStatementÍÍaW°BinaryExpressionÍÍ'Y°MemberExpressionÍÍLªIdentifierÍÍ¦paramsLªIdentifierÍÍ§contextÂÂ£!==LªIdentifierÍÍ'©undefinedM®BlockStatementÍ)Ía‘S³ExpressionStatementÍ8ÍVX´AssignmentExpressionÍ8ÍU¡=Y°MemberExpressionÍ8ÍDU®ThisExpressionÍ8Í<LªIdentifierÍ=ÍD§contextÂÂY°MemberExpressionÍGÍULªIdentifierÍGÍM¦paramsLªIdentifierÍNÍU§contextÂÂÀV«IfStatementÍkÍ¼W°BinaryExpressionÍoÍˆY°MemberExpressionÍoÍzLªIdentifierÍoÍu¦paramsLªIdentifierÍvÍz¤itemÂÂ£!==LªIdentifierÍÍˆ©undefinedM®BlockStatementÍŠÍ¼‘S³ExpressionStatementÍ™Í±X´AssignmentExpressionÍ™Í°¡=Y°MemberExpressionÍ™Í¢U®ThisExpressionÍ™ÍLªIdentifierÍÍ¢¤itemÂÂY°MemberExpressionÍ¥Í°LªIdentifierÍ¥Í«¦paramsLªIdentifierÍ¬Í°¤itemÂÂÀV«IfStatementÍÆÍ,W°BinaryExpressionÍÊÍêY°MemberExpressionÍÊÍÜLªIdentifierÍÊÍĞ¦paramsLªIdentifierÍÑÍÜ«animateNameÂÂ£!==LªIdentifierÍáÍê©undefinedM®BlockStatementÍìÍ,‘S³ExpressionStatementÍûÍ!X´AssignmentExpressionÍûÍ ¡=Y°MemberExpressionÍûÍU®ThisExpressionÍûÍÿLªIdentifierÍ Í«animateNameÂÂY°MemberExpressionÍÍ LªIdentifierÍÍ¦paramsLªIdentifierÍÍ «animateNameÂÂÀV«IfStatementÍ6Í™W°BinaryExpressionÍ:ÍYY°MemberExpressionÍ:ÍKLªIdentifierÍ:Í@¦paramsLªIdentifierÍAÍKªloadedPathÂÂ£!==LªIdentifierÍPÍY©undefinedM®BlockStatementÍ[Í™‘S³ExpressionStatementÍjÍX´AssignmentExpressionÍjÍ¡=Y°MemberExpressionÍjÍyU®ThisExpressionÍjÍnLªIdentifierÍoÍyªloadedPathÂÂY°MemberExpressionÍ|ÍLªIdentifierÍ|Í‚¦paramsLªIdentifierÍƒÍªloadedPathÂÂÀV«IfStatementÍ£Í	W°BinaryExpressionÍ§ÍÇY°MemberExpressionÍ§Í¹LªIdentifierÍ§Í­¦paramsLªIdentifierÍ®Í¹«canvasReadyÂÂ£!==LªIdentifierÍ¾ÍÇ©undefinedM®BlockStatementÍÉÍ	‘S³ExpressionStatementÍØÍşX´AssignmentExpressionÍØÍı¡=Y°MemberExpressionÍØÍèU®ThisExpressionÍØÍÜLªIdentifierÍİÍè«canvasReadyÂÂY°MemberExpressionÍëÍıLªIdentifierÍëÍñ¦paramsLªIdentifierÍòÍı«canvasReadyÂÂÀV«IfStatementÍÍpW°BinaryExpressionÍÍ4Y°MemberExpressionÍÍ&LªIdentifierÍÍ¦paramsLªIdentifierÍÍ&¨releasedÂÂ£!==LªIdentifierÍ+Í4©undefinedM®BlockStatementÍ6Íp‘S³ExpressionStatementÍEÍeX´AssignmentExpressionÍEÍd¡=Y°MemberExpressionÍEÍRU®ThisExpressionÍEÍILªIdentifierÍJÍR¨releasedÂÂY°MemberExpressionÍUÍdLªIdentifierÍUÍ[¦paramsLªIdentifierÍ\Íd¨releasedÂÂÀV«IfStatementÍzÍÔW°BinaryExpressionÍ~ÍšY°MemberExpressionÍ~ÍŒLªIdentifierÍ~Í„¦paramsLªIdentifierÍ…ÍŒ§onFrameÂÂ£!==LªIdentifierÍ‘Íš©undefinedM®BlockStatementÍœÍÔ‘S³ExpressionStatementÍ«ÍÉX´AssignmentExpressionÍ«ÍÈ¡=Y°MemberExpressionÍ«Í·U®ThisExpressionÍ«Í¯LªIdentifierÍ°Í·§onFrameÂÂY°MemberExpressionÍºÍÈLªIdentifierÍºÍÀ¦paramsLªIdentifierÍÁÍÈ§onFrameÂÂÀV«IfStatementÍŞÍ;W°BinaryExpressionÍâÍÿY°MemberExpressionÍâÍñLªIdentifierÍâÍè¦paramsLªIdentifierÍéÍñ¨lastUiMsÂÂ£!==LªIdentifierÍöÍÿ©undefinedM®BlockStatementÍÍ;‘S³ExpressionStatementÍÍ0X´AssignmentExpressionÍÍ/¡=Y°MemberExpressionÍÍU®ThisExpressionÍÍLªIdentifierÍÍ¨lastUiMsÂÂY°MemberExpressionÍ Í/LªIdentifierÍ Í&¦paramsLªIdentifierÍ'Í/¨lastUiMsÂÂÀV«IfStatementÍEÍ«W°BinaryExpressionÍIÍiY°MemberExpressionÍIÍ[LªIdentifierÍIÍO¦paramsLªIdentifierÍPÍ[«pendingSeekÂÂ£!==LªIdentifierÍ`Íi©undefinedM®BlockStatementÍkÍ«‘S³ExpressionStatementÍzÍ X´AssignmentExpressionÍzÍŸ¡=Y°MemberExpressionÍzÍŠU®ThisExpressionÍzÍ~LªIdentifierÍÍŠ«pendingSeekÂÂY°MemberExpressionÍÍŸLªIdentifierÍÍ“¦paramsLªIdentifierÍ”ÍŸ«pendingSeekÂÂÀN°MethodDefinitionÍ¸Í+ÂÂLªIdentifierÍ¸ÍÇ¯updateStateVars¦methodO²FunctionExpressionÍÇÍ+ÀÂÂÂ‘LªIdentifierÍÈÍÎ¦paramsM®BlockStatementÍĞÍ+—S³ExpressionStatementÍÛÍ T®CallExpressionÍÛÍÿY°MemberExpressionÍÛÍïY°MemberExpressionÍÛÍéU®ThisExpressionÍÛÍßLªIdentifierÍàÍé©__petPathÂÂLªIdentifierÍêÍï¥resetÂÂ‘Y°MemberExpressionÍğÍşLªIdentifierÍğÍö¦paramsLªIdentifierÍ÷Íş§petPathÂÂÂS³ExpressionStatementÍ
+Í/T®CallExpressionÍ
+Í.Y°MemberExpressionÍ
+ÍY°MemberExpressionÍ
+ÍU®ThisExpressionÍ
+ÍLªIdentifierÍÍ©__petSizeÂÂLªIdentifierÍÍ¥resetÂÂ‘Y°MemberExpressionÍÍ-LªIdentifierÍÍ%¦paramsLªIdentifierÍ&Í-§petSizeÂÂÂS³ExpressionStatementÍ9ÍbT®CallExpressionÍ9ÍaY°MemberExpressionÍ9ÍOY°MemberExpressionÍ9ÍIU®ThisExpressionÍ9Í=LªIdentifierÍ>ÍI«__frameTickÂÂLªIdentifierÍJÍO¥resetÂÂ‘Y°MemberExpressionÍPÍ`LªIdentifierÍPÍV¦paramsLªIdentifierÍWÍ`©frameTickÂÂÂS³ExpressionStatementÍlÍ“T®CallExpressionÍlÍ’Y°MemberExpressionÍlÍY°MemberExpressionÍlÍ{U®ThisExpressionÍlÍpLªIdentifierÍqÍ{ª__seekTickÂÂLªIdentifierÍ|Í¥resetÂÂ‘Y°MemberExpressionÍ‚Í‘LªIdentifierÍ‚Íˆ¦paramsLªIdentifierÍ‰Í‘¨seekTickÂÂÂS³ExpressionStatementÍÍÂT®CallExpressionÍÍÁY°MemberExpressionÍÍ±Y°MemberExpressionÍÍ«U®ThisExpressionÍÍ¡LªIdentifierÍ¢Í«©__playingÂÂLªIdentifierÍ¬Í±¥resetÂÂ‘Y°MemberExpressionÍ²ÍÀLªIdentifierÍ²Í¸¦paramsLªIdentifierÍ¹ÍÀ§playingÂÂÂS³ExpressionStatementÍÌÍíT®CallExpressionÍÌÍìY°MemberExpressionÍÌÍŞY°MemberExpressionÍÌÍØU®ThisExpressionÍÌÍĞLªIdentifierÍÑÍØ§__speedÂÂLªIdentifierÍÙÍŞ¥resetÂÂ‘Y°MemberExpressionÍßÍëLªIdentifierÍßÍå¦paramsLªIdentifierÍæÍë¥speedÂÂÂS³ExpressionStatementÍ÷Í$T®CallExpressionÍ÷Í#Y°MemberExpressionÍ÷ÍY°MemberExpressionÍ÷Í	U®ThisExpressionÍ÷ÍûLªIdentifierÍüÍ	­__restartTickÂÂLªIdentifierÍ
+Í¥resetÂÂ‘Y°MemberExpressionÍÍ"LªIdentifierÍÍ¦paramsLªIdentifierÍÍ"«restartTickÂÂÂN°MethodDefinitionÍ1Í¼ÂÂLªIdentifierÍ1ÍRÙ!purgeVariableDependenciesOnElmtId¦methodO²FunctionExpressionÍRÍ¼ÀÂÂÂ‘LªIdentifierÍSÍ[¨rmElmtIdM®BlockStatementÍ]Í¼šS³ExpressionStatementÍhÍ™T®CallExpressionÍhÍ˜Y°MemberExpressionÍhÍY°MemberExpressionÍhÍvU®ThisExpressionÍhÍlLªIdentifierÍmÍv©__petPathÂÂLªIdentifierÍwÍ·purgeDependencyOnElmtIdÂÂ‘LªIdentifierÍÍ—¨rmElmtIdÂS³ExpressionStatementÍ£ÍÔT®CallExpressionÍ£ÍÓY°MemberExpressionÍ£ÍÉY°MemberExpressionÍ£Í±U®ThisExpressionÍ£Í§LªIdentifierÍ¨Í±©__petSizeÂÂLªIdentifierÍ²ÍÉ·purgeDependencyOnElmtIdÂÂ‘LªIdentifierÍÊÍÒ¨rmElmtIdÂS³ExpressionStatementÍŞÍT®CallExpressionÍŞÍY°MemberExpressionÍŞÍY°MemberExpressionÍŞÍîU®ThisExpressionÍŞÍâLªIdentifierÍãÍî«__frameTickÂÂLªIdentifierÍïÍ·purgeDependencyOnElmtIdÂÂ‘LªIdentifierÍÍ¨rmElmtIdÂS³ExpressionStatementÍÍMT®CallExpressionÍÍLY°MemberExpressionÍÍBY°MemberExpressionÍÍ*U®ThisExpressionÍÍLªIdentifierÍ Í*ª__seekTickÂÂLªIdentifierÍ+ÍB·purgeDependencyOnElmtIdÂÂ‘LªIdentifierÍCÍK¨rmElmtIdÂS³ExpressionStatementÍWÍˆT®CallExpressionÍWÍ‡Y°MemberExpressionÍWÍ}Y°MemberExpressionÍWÍeU®ThisExpressionÍWÍ[LªIdentifierÍ\Íe©__playingÂÂLªIdentifierÍfÍ}·purgeDependencyOnElmtIdÂÂ‘LªIdentifierÍ~Í†¨rmElmtIdÂS³ExpressionStatementÍ’ÍÁT®CallExpressionÍ’ÍÀY°MemberExpressionÍ’Í¶Y°MemberExpressionÍ’ÍU®ThisExpressionÍ’Í–LªIdentifierÍ—Í§__speedÂÂLªIdentifierÍŸÍ¶·purgeDependencyOnElmtIdÂÂ‘LªIdentifierÍ·Í¿¨rmElmtIdÂS³ExpressionStatementÍËÍ T®CallExpressionÍËÍÿY°MemberExpressionÍËÍõY°MemberExpressionÍËÍİU®ThisExpressionÍËÍÏLªIdentifierÍĞÍİ­__restartTickÂÂLªIdentifierÍŞÍõ·purgeDependencyOnElmtIdÂÂ‘LªIdentifierÍöÍş¨rmElmtIdÂS³ExpressionStatementÍ
+Í9T®CallExpressionÍ
+Í8Y°MemberExpressionÍ
+Í.Y°MemberExpressionÍ
+ÍU®ThisExpressionÍ
+ÍLªIdentifierÍÍ§__frameÂÂLªIdentifierÍÍ.·purgeDependencyOnElmtIdÂÂ‘LªIdentifierÍ/Í7¨rmElmtIdÂS³ExpressionStatementÍCÍxT®CallExpressionÍCÍwY°MemberExpressionÍCÍmY°MemberExpressionÍCÍUU®ThisExpressionÍCÍGLªIdentifierÍHÍU­__totalFramesÂÂLªIdentifierÍVÍm·purgeDependencyOnElmtIdÂÂ‘LªIdentifierÍnÍv¨rmElmtIdÂS³ExpressionStatementÍ‚ÍµT®CallExpressionÍ‚Í´Y°MemberExpressionÍ‚ÍªY°MemberExpressionÍ‚Í’U®ThisExpressionÍ‚Í†LªIdentifierÍ‡Í’«__frameRateÂÂLªIdentifierÍ“Íª·purgeDependencyOnElmtIdÂÂ‘LªIdentifierÍ«Í³¨rmElmtIdÂN°MethodDefinitionÍÂÍşÂÂLªIdentifierÍÂÍÒ°aboutToBeDeleted¦methodO²FunctionExpressionÍÒÍşÀÂÂÂM®BlockStatementÍÕÍşœS³ExpressionStatementÍàÍT®CallExpressionÍàÍY°MemberExpressionÍàÍÿY°MemberExpressionÍàÍîU®ThisExpressionÍàÍäLªIdentifierÍåÍî©__petPathÂÂLªIdentifierÍïÍÿ°aboutToBeDeletedÂÂÂS³ExpressionStatementÍÍ.T®CallExpressionÍÍ-Y°MemberExpressionÍÍ+Y°MemberExpressionÍÍU®ThisExpressionÍÍLªIdentifierÍÍ©__petSizeÂÂLªIdentifierÍÍ+°aboutToBeDeletedÂÂÂS³ExpressionStatementÍ8Í\T®CallExpressionÍ8Í[Y°MemberExpressionÍ8ÍYY°MemberExpressionÍ8ÍHU®ThisExpressionÍ8Í<LªIdentifierÍ=ÍH«__frameTickÂÂLªIdentifierÍIÍY°aboutToBeDeletedÂÂÂS³ExpressionStatementÍfÍ‰T®CallExpressionÍfÍˆY°MemberExpressionÍfÍ†Y°MemberExpressionÍfÍuU®ThisExpressionÍfÍjLªIdentifierÍkÍuª__seekTickÂÂLªIdentifierÍvÍ†°aboutToBeDeletedÂÂÂS³ExpressionStatementÍ“ÍµT®CallExpressionÍ“Í´Y°MemberExpressionÍ“Í²Y°MemberExpressionÍ“Í¡U®ThisExpressionÍ“Í—LªIdentifierÍ˜Í¡©__playingÂÂLªIdentifierÍ¢Í²°aboutToBeDeletedÂÂÂS³ExpressionStatementÍ¿ÍßT®CallExpressionÍ¿ÍŞY°MemberExpressionÍ¿ÍÜY°MemberExpressionÍ¿ÍËU®ThisExpressionÍ¿ÍÃLªIdentifierÍÄÍË§__speedÂÂLªIdentifierÍÌÍÜ°aboutToBeDeletedÂÂÂS³ExpressionStatementÍéÍT®CallExpressionÍéÍY°MemberExpressionÍéÍY°MemberExpressionÍéÍûU®ThisExpressionÍéÍíLªIdentifierÍîÍû­__restartTickÂÂLªIdentifierÍüÍ°aboutToBeDeletedÂÂÂS³ExpressionStatementÍÍ9T®CallExpressionÍÍ8Y°MemberExpressionÍÍ6Y°MemberExpressionÍÍ%U®ThisExpressionÍÍLªIdentifierÍÍ%§__frameÂÂLªIdentifierÍ&Í6°aboutToBeDeletedÂÂÂS³ExpressionStatementÍCÍiT®CallExpressionÍCÍhY°MemberExpressionÍCÍfY°MemberExpressionÍCÍUU®ThisExpressionÍCÍGLªIdentifierÍHÍU­__totalFramesÂÂLªIdentifierÍVÍf°aboutToBeDeletedÂÂÂS³ExpressionStatementÍsÍ—T®CallExpressionÍsÍ–Y°MemberExpressionÍsÍ”Y°MemberExpressionÍsÍƒU®ThisExpressionÍsÍwLªIdentifierÍxÍƒ«__frameRateÂÂLªIdentifierÍ„Í”°aboutToBeDeletedÂÂÂS³ExpressionStatementÍ¡ÍÍT®CallExpressionÍ¡ÍÌY°MemberExpressionÍ¡Í¿T®CallExpressionÍ¡Í¸Y°MemberExpressionÍ¡Í¶LªIdentifierÍ¡Í²±SubscriberManagerLªIdentifierÍ³Í¶£GetÂÂÂLªIdentifierÍ¹Í¿¦deleteÂÂ‘T®CallExpressionÍÀÍËY°MemberExpressionÍÀÍÉU®ThisExpressionÍÀÍÄLªIdentifierÍÅÍÉ¤id__ÂÂÂÂS³ExpressionStatementÍ×Í÷T®CallExpressionÍ×ÍöY°MemberExpressionÍ×ÍôU®ThisExpressionÍ×ÍÛLªIdentifierÍÜÍô¸aboutToBeDeletedInternalÂÂÂN°MethodDefinitionÍÍ@ÂÂLªIdentifierÍÍ§petPath£getO²FunctionExpressionÍÍ@ÀÂÂÂM®BlockStatementÍÍ@‘Ôr[”¤type¥start£end¨argument¯ReturnStatementÍÍ9T®CallExpressionÍ$Í8Y°MemberExpressionÍ$Í6Y°MemberExpressionÍ$Í2U®ThisExpressionÍ$Í(LªIdentifierÍ)Í2©__petPathÂÂLªIdentifierÍ3Í6£getÂÂÂN°MethodDefinitionÍFÍ‹ÂÂLªIdentifierÍJÍQ§petPath£setO²FunctionExpressionÍQÍ‹ÀÂÂÂ‘LªIdentifierÍRÍZ¨newValueM®BlockStatementÍ\Í‹‘S³ExpressionStatementÍgÍ„T®CallExpressionÍgÍƒY°MemberExpressionÍgÍyY°MemberExpressionÍgÍuU®ThisExpressionÍgÍkLªIdentifierÍlÍu©__petPathÂÂLªIdentifierÍvÍy£setÂÂ‘LªIdentifierÍzÍ‚¨newValueÂN°MethodDefinitionÍ‘ÍÍÂÂLªIdentifierÍ•Íœ§petSize£getO²FunctionExpressionÍœÍÍÀÂÂÂM®BlockStatementÍŸÍÍ‘[¯ReturnStatementÍªÍÆT®CallExpressionÍ±ÍÅY°MemberExpressionÍ±ÍÃY°MemberExpressionÍ±Í¿U®ThisExpressionÍ±ÍµLªIdentifierÍ¶Í¿©__petSizeÂÂLªIdentifierÍÀÍÃ£getÂÂÂN°MethodDefinitionÍÓÍÂÂLªIdentifierÍ×ÍŞ§petSize£setO²FunctionExpressionÍŞÍÀÂÂÂ‘LªIdentifierÍßÍç¨newValueM®BlockStatementÍéÍ‘S³ExpressionStatementÍôÍT®CallExpressionÍôÍY°MemberExpressionÍôÍY°MemberExpressionÍôÍU®ThisExpressionÍôÍøLªIdentifierÍùÍ©__petSizeÂÂLªIdentifierÍÍ£setÂÂ‘LªIdentifierÍÍ¨newValueÂN°MethodDefinitionÍÍ^ÂÂLªIdentifierÍ"Í+©frameTick£getO²FunctionExpressionÍ+Í^ÀÂÂÂM®BlockStatementÍ.Í^‘[¯ReturnStatementÍ9ÍWT®CallExpressionÍ@ÍVY°MemberExpressionÍ@ÍTY°MemberExpressionÍ@ÍPU®ThisExpressionÍ@ÍDLªIdentifierÍEÍP«__frameTickÂÂLªIdentifierÍQÍT£getÂÂÂN°MethodDefinitionÍdÍ­ÂÂLªIdentifierÍhÍq©frameTick£setO²FunctionExpressionÍqÍ­ÀÂÂÂ‘LªIdentifierÍrÍz¨newValueM®BlockStatementÍ|Í­‘S³ExpressionStatementÍ‡Í¦T®CallExpressionÍ‡Í¥Y°MemberExpressionÍ‡Í›Y°MemberExpressionÍ‡Í—U®ThisExpressionÍ‡Í‹LªIdentifierÍŒÍ—«__frameTickÂÂLªIdentifierÍ˜Í›£setÂÂ‘LªIdentifierÍœÍ¤¨newValueÂN°MethodDefinitionÍ³ÍñÂÂLªIdentifierÍ·Í¿¨seekTick£getO²FunctionExpressionÍ¿ÍñÀÂÂÂM®BlockStatementÍÂÍñ‘[¯ReturnStatementÍÍÍêT®CallExpressionÍÔÍéY°MemberExpressionÍÔÍçY°MemberExpressionÍÔÍãU®ThisExpressionÍÔÍØLªIdentifierÍÙÍãª__seekTickÂÂLªIdentifierÍäÍç£getÂÂÂN°MethodDefinitionÍ÷Í>ÂÂLªIdentifierÍûÍ¨seekTick£setO²FunctionExpressionÍÍ>ÀÂÂÂ‘LªIdentifierÍÍ¨newValueM®BlockStatementÍÍ>‘S³ExpressionStatementÍÍ7T®CallExpressionÍÍ6Y°MemberExpressionÍÍ,Y°MemberExpressionÍÍ(U®ThisExpressionÍÍLªIdentifierÍÍ(ª__seekTickÂÂLªIdentifierÍ)Í,£setÂÂ‘LªIdentifierÍ-Í5¨newValueÂN°MethodDefinitionÍDÍ€ÂÂLªIdentifierÍHÍO§playing£getO²FunctionExpressionÍOÍ€ÀÂÂÂM®BlockStatementÍRÍ€‘[¯ReturnStatementÍ]ÍyT®CallExpressionÍdÍxY°MemberExpressionÍdÍvY°MemberExpressionÍdÍrU®ThisExpressionÍdÍhLªIdentifierÍiÍr©__playingÂÂLªIdentifierÍsÍv£getÂÂÂN°MethodDefinitionÍ†ÍËÂÂLªIdentifierÍŠÍ‘§playing£setO²FunctionExpressionÍ‘ÍËÀÂÂÂ‘LªIdentifierÍ’Íš¨newValueM®BlockStatementÍœÍË‘S³ExpressionStatementÍ§ÍÄT®CallExpressionÍ§ÍÃY°MemberExpressionÍ§Í¹Y°MemberExpressionÍ§ÍµU®ThisExpressionÍ§Í«LªIdentifierÍ¬Íµ©__playingÂÂLªIdentifierÍ¶Í¹£setÂÂ‘LªIdentifierÍºÍÂ¨newValueÂN°MethodDefinitionÍÑÍ	ÂÂLªIdentifierÍÕÍÚ¥speed£getO²FunctionExpressionÍÚÍ	ÀÂÂÂM®BlockStatementÍİÍ	‘[¯ReturnStatementÍèÍT®CallExpressionÍïÍY°MemberExpressionÍïÍÿY°MemberExpressionÍïÍûU®ThisExpressionÍïÍóLªIdentifierÍôÍû§__speedÂÂLªIdentifierÍüÍÿ£getÂÂÂN°MethodDefinitionÍÍPÂÂLªIdentifierÍÍ¥speed£setO²FunctionExpressionÍÍPÀÂÂÂ‘LªIdentifierÍÍ!¨newValueM®BlockStatementÍ#ÍP‘S³ExpressionStatementÍ.ÍIT®CallExpressionÍ.ÍHY°MemberExpressionÍ.Í>Y°MemberExpressionÍ.Í:U®ThisExpressionÍ.Í2LªIdentifierÍ3Í:§__speedÂÂLªIdentifierÍ;Í>£setÂÂ‘LªIdentifierÍ?ÍG¨newValueÂN°MethodDefinitionÍVÍšÂÂLªIdentifierÍZÍe«restartTick£getO²FunctionExpressionÍeÍšÀÂÂÂM®BlockStatementÍhÍš‘[¯ReturnStatementÍsÍ“T®CallExpressionÍzÍ’Y°MemberExpressionÍzÍY°MemberExpressionÍzÍŒU®ThisExpressionÍzÍ~LªIdentifierÍÍŒ­__restartTickÂÂLªIdentifierÍÍ£getÂÂÂN°MethodDefinitionÍ ÍíÂÂLªIdentifierÍ¤Í¯«restartTick£setO²FunctionExpressionÍ¯ÍíÀÂÂÂ‘LªIdentifierÍ°Í¸¨newValueM®BlockStatementÍºÍí‘S³ExpressionStatementÍÅÍæT®CallExpressionÍÅÍåY°MemberExpressionÍÅÍÛY°MemberExpressionÍÅÍ×U®ThisExpressionÍÅÍÉLªIdentifierÍÊÍ×­__restartTickÂÂLªIdentifierÍØÍÛ£setÂÂ‘LªIdentifierÍÜÍä¨newValueÂN°MethodDefinitionÍóÍ+ÂÂLªIdentifierÍ÷Íü¥frame£getO²FunctionExpressionÍüÍ+ÀÂÂÂM®BlockStatementÍÿÍ+‘[¯ReturnStatementÍ
+Í$T®CallExpressionÍÍ#Y°MemberExpressionÍÍ!Y°MemberExpressionÍÍU®ThisExpressionÍÍLªIdentifierÍÍ§__frameÂÂLªIdentifierÍÍ!£getÂÂÂN°MethodDefinitionÍ1ÍrÂÂLªIdentifierÍ5Í:¥frame£setO²FunctionExpressionÍ:ÍrÀÂÂÂ‘LªIdentifierÍ;ÍC¨newValueM®BlockStatementÍEÍr‘S³ExpressionStatementÍPÍkT®CallExpressionÍPÍjY°MemberExpressionÍPÍ`Y°MemberExpressionÍPÍ\U®ThisExpressionÍPÍTLªIdentifierÍUÍ\§__frameÂÂLªIdentifierÍ]Í`£setÂÂ‘LªIdentifierÍaÍi¨newValueÂN°MethodDefinitionÍxÍ¼ÂÂLªIdentifierÍ|Í‡«totalFrames£getO²FunctionExpressionÍ‡Í¼ÀÂÂÂM®BlockStatementÍŠÍ¼‘[¯ReturnStatementÍ•ÍµT®CallExpressionÍœÍ´Y°MemberExpressionÍœÍ²Y°MemberExpressionÍœÍ®U®ThisExpressionÍœÍ LªIdentifierÍ¡Í®­__totalFramesÂÂLªIdentifierÍ¯Í²£getÂÂÂN°MethodDefinitionÍÂÍÂÂLªIdentifierÍÆÍÑ«totalFrames£setO²FunctionExpressionÍÑÍÀÂÂÂ‘LªIdentifierÍÒÍÚ¨newValueM®BlockStatementÍÜÍ‘S³ExpressionStatementÍçÍT®CallExpressionÍçÍY°MemberExpressionÍçÍıY°MemberExpressionÍçÍùU®ThisExpressionÍçÍëLªIdentifierÍìÍù­__totalFramesÂÂLªIdentifierÍúÍı£setÂÂ‘LªIdentifierÍşÍ¨newValueÂN°MethodDefinitionÍÍUÂÂLªIdentifierÍÍ"©frameRate£getO²FunctionExpressionÍ"ÍUÀÂÂÂM®BlockStatementÍ%ÍU‘[¯ReturnStatementÍ0ÍNT®CallExpressionÍ7ÍMY°MemberExpressionÍ7ÍKY°MemberExpressionÍ7ÍGU®ThisExpressionÍ7Í;LªIdentifierÍ<ÍG«__frameRateÂÂLªIdentifierÍHÍK£getÂÂÂN°MethodDefinitionÍ[Í¤ÂÂLªIdentifierÍ_Íh©frameRate£setO²FunctionExpressionÍhÍ¤ÀÂÂÂ‘LªIdentifierÍiÍq¨newValueM®BlockStatementÍsÍ¤‘S³ExpressionStatementÍ~ÍT®CallExpressionÍ~ÍœY°MemberExpressionÍ~Í’Y°MemberExpressionÍ~ÍU®ThisExpressionÍ~Í‚LªIdentifierÍƒÍ«__frameRateÂÂLªIdentifierÍÍ’£setÂÂ‘LªIdentifierÍ“Í›¨newValueÂN°MethodDefinitionÍªÍÿÂÂLªIdentifierÍªÍ·­aboutToAppear¦methodO²FunctionExpressionÍ·ÍÿÀÂÂÂM®BlockStatementÍºÍÿ’S³ExpressionStatementÍÅÍÛX´AssignmentExpressionÍÅÍÚ¡=Y°MemberExpressionÍÅÍÒU®ThisExpressionÍÅÍÉLªIdentifierÍÊÍÒ¨releasedÂÂR§LiteralÍÕÍÚÂ¥falseS³ExpressionStatementÍåÍøT®CallExpressionÍåÍ÷Y°MemberExpressionÍåÍõU®ThisExpressionÍåÍéLªIdentifierÍêÍõ«refreshNameÂÂÂN°MethodDefinitionÍÍÆÂÂLªIdentifierÍÍ°aboutToDisappear¦methodO²FunctionExpressionÍÍÆÀÂÂÂM®BlockStatementÍÍÆ”S³ExpressionStatementÍMÍbX´AssignmentExpressionÍMÍa¡=Y°MemberExpressionÍMÍZU®ThisExpressionÍMÍQLªIdentifierÍRÍZ¨releasedÂÂR§LiteralÍ]ÍaÃ¤trueS³ExpressionStatementÍlÍ|T®CallExpressionÍlÍ{Y°MemberExpressionÍlÍyU®ThisExpressionÍlÍpLªIdentifierÍqÍy¨teardownÂÂÂS³ExpressionStatementÍ†ÍœX´AssignmentExpressionÍ†Í›¡=Y°MemberExpressionÍ†Í–U®ThisExpressionÍ†ÍŠLªIdentifierÍ‹Í–«animateNameÂÂR§LiteralÍ™Í› ¢''S³ExpressionStatementÍ¦Í¿X´AssignmentExpressionÍ¦Í¾¡=Y°MemberExpressionÍ¦Í¶U®ThisExpressionÍ¦ÍªLªIdentifierÍ«Í¶«canvasReadyÂÂR§LiteralÍ¹Í¾Â¥falseN°MethodDefinitionÍ¯Í ÂÂLªIdentifierÍ¯Í»¬onPathChange¦methodO²FunctionExpressionÍ»Í ÀÂÂÂM®BlockStatementÍ¾Í “V«IfStatementÍÉÍıY°MemberExpressionÍÍÍÚU®ThisExpressionÍÍÍÑLªIdentifierÍÒÍÚ¨releasedÂÂM®BlockStatementÍÜÍı‘[¯ReturnStatementÍëÍòÀÀV«IfStatementÍ Í dW±LogicalExpressionÍ Í AW°BinaryExpressionÍ Í +Y°MemberExpressionÍ Í U®ThisExpressionÍ Í LªIdentifierÍ Í §petPathÂÂ£===Y°MemberExpressionÍ Í +U®ThisExpressionÍ Í  LªIdentifierÍ !Í +ªloadedPathÂÂ¢&&W°BinaryExpressionÍ /Í AY°MemberExpressionÍ /Í 8U®ThisExpressionÍ /Í 3LªIdentifierÍ 4Í 8¤itemÂÂ£!==R§LiteralÍ =Í AÀ¤nullM®BlockStatementÍ CÍ d‘[¯ReturnStatementÍ RÍ YÀÀS³ExpressionStatementÍ nÍ zT®CallExpressionÍ nÍ yY°MemberExpressionÍ nÍ wU®ThisExpressionÍ nÍ rLªIdentifierÍ sÍ w¤loadÂÂÂN°MethodDefinitionÍ ‡Í"ÂÂLªIdentifierÍ ‡Í –¯onPlayingChange¦methodO²FunctionExpressionÍ –Í"ÀÂÂÂM®BlockStatementÍ ™Í"’V«IfStatementÍ ¤Í!ŠW°BinaryExpressionÍ ¨Í ºY°MemberExpressionÍ ¨Í ±U®ThisExpressionÍ ¨Í ¬LªIdentifierÍ ­Í ±¤itemÂÂ£===R§LiteralÍ ¶Í ºÀ¤nullM®BlockStatementÍ ¼Í!Š’V«IfStatementÍ!Í!jW±LogicalExpressionÍ!Í!:W±LogicalExpressionÍ!Í!(Y°MemberExpressionÍ!Í!U®ThisExpressionÍ!Í!LªIdentifierÍ!Í!§playingÂÂ¢&&Y°MemberExpressionÍ!Í!(U®ThisExpressionÍ!Í!LªIdentifierÍ!Í!(«canvasReadyÂÂ¢&&Q¯UnaryExpressionÍ!,Í!:¡!ÃY°MemberExpressionÍ!-Í!:U®ThisExpressionÍ!-Í!1LªIdentifierÍ!2Í!:¨releasedÂÂM®BlockStatementÍ!<Í!j‘S³ExpressionStatementÍ!OÍ![T®CallExpressionÍ!OÍ!ZY°MemberExpressionÍ!OÍ!XU®ThisExpressionÍ!OÍ!SLªIdentifierÍ!TÍ!X¤loadÂÂÂÀ[¯ReturnStatementÍ!xÍ!ÀÀV«IfStatementÍ!”Í"Y°MemberExpressionÍ!˜Í!¤U®ThisExpressionÍ!˜Í!œLªIdentifierÍ!Í!¤§playingÂÂM®BlockStatementÍ!¦Í!Ñ‘S³ExpressionStatementÍ!µÍ!ÆT®CallExpressionÍ!µÍ!ÅY°MemberExpressionÍ!µÍ!ÃY°MemberExpressionÍ!µÍ!¾U®ThisExpressionÍ!µÍ!¹LªIdentifierÍ!ºÍ!¾¤itemÂÂLªIdentifierÍ!¿Í!Ã¤playÂÂÂM®BlockStatementÍ!àÍ"‘S³ExpressionStatementÍ!ïÍ"T®CallExpressionÍ!ïÍ" Y°MemberExpressionÍ!ïÍ!şY°MemberExpressionÍ!ïÍ!øU®ThisExpressionÍ!ïÍ!óLªIdentifierÍ!ôÍ!ø¤itemÂÂLªIdentifierÍ!ùÍ!ş¥pauseÂÂÂN°MethodDefinitionÍ"Í"ÂÂLªIdentifierÍ"Í"&­onSpeedChange¦methodO²FunctionExpressionÍ"&Í"ÀÂÂÂM®BlockStatementÍ")Í"‘V«IfStatementÍ"4Í"—W±LogicalExpressionÍ"8Í"\W°BinaryExpressionÍ"8Í"JY°MemberExpressionÍ"8Í"AU®ThisExpressionÍ"8Í"<LªIdentifierÍ"=Í"A¤itemÂÂ£!==R§LiteralÍ"FÍ"JÀ¤null¢&&W°BinaryExpressionÍ"NÍ"\Y°MemberExpressionÍ"NÍ"XU®ThisExpressionÍ"NÍ"RLªIdentifierÍ"SÍ"X¥speedÂÂ¡>R§LiteralÍ"[Í"\ ¡0M®BlockStatementÍ"^Í"—‘S³ExpressionStatementÍ"mÍ"ŒT®CallExpressionÍ"mÍ"‹Y°MemberExpressionÍ"mÍ"Y°MemberExpressionÍ"mÍ"vU®ThisExpressionÍ"mÍ"qLªIdentifierÍ"rÍ"v¤itemÂÂLªIdentifierÍ"wÍ"¨setSpeedÂÂ‘Y°MemberExpressionÍ"€Í"ŠU®ThisExpressionÍ"€Í"„LªIdentifierÍ"…Í"Š¥speedÂÂÂÀN°MethodDefinitionÍ"¤Í#HÂÂLªIdentifierÍ"¤Í"³¯onRestartChange¦methodO²FunctionExpressionÍ"³Í#HÀÂÂÂM®BlockStatementÍ"¶Í#H‘V«IfStatementÍ"ğÍ#AW°BinaryExpressionÍ"ôÍ#Y°MemberExpressionÍ"ôÍ"ıU®ThisExpressionÍ"ôÍ"øLªIdentifierÍ"ùÍ"ı¤itemÂÂ£!==R§LiteralÍ#Í#À¤nullM®BlockStatementÍ#Í#A‘S³ExpressionStatementÍ#Í#6T®CallExpressionÍ#Í#5Y°MemberExpressionÍ#Í#,Y°MemberExpressionÍ#Í# U®ThisExpressionÍ#Í#LªIdentifierÍ#Í# ¤itemÂÂLªIdentifierÍ#!Í#,«goToAndPlayÂÂ’R§LiteralÍ#-Í#. ¡0R§LiteralÍ#0Í#4Ã¤trueÂÀN°MethodDefinitionÍ#iÍ#·ÂÂLªIdentifierÍ#iÍ#u¬onSeekChange¦methodO²FunctionExpressionÍ#uÍ#·ÀÂÂÂM®BlockStatementÍ#xÍ#·‘S³ExpressionStatementÍ#ƒÍ#°T®CallExpressionÍ#ƒÍ#¯Y°MemberExpressionÍ#ƒÍ#U®ThisExpressionÍ#ƒÍ#‡LªIdentifierÍ#ˆÍ#¦seekToÂÂ‘T®CallExpressionÍ#Í#®Y°MemberExpressionÍ#Í#U®ThisExpressionÍ#Í#“LªIdentifierÍ#”Í#ªclampFrameÂÂ‘Y°MemberExpressionÍ#ŸÍ#­U®ThisExpressionÍ#ŸÍ#£LªIdentifierÍ#¤Í#­©frameTickÂÂÂÂN°MethodDefinitionÍ$Í%&ÂÂLªIdentifierÍ$Í$"ªclampFrame¦methodO²FunctionExpressionÍ$"Í%&ÀÂÂÂ‘LªIdentifierÍ$#Í$(¥frameM®BlockStatementÍ$*Í%&”Ôr\•¤type¥start£end¬declarations¤kind³VariableDeclarationÍ$5Í$S‘Ôr]•¤type¥start£end¢id¤init²VariableDeclaratorÍ$;Í$RLªIdentifierÍ$;Í$>£intT®CallExpressionÍ$AÍ$RY°MemberExpressionÍ$AÍ$KLªIdentifierÍ$AÍ$E¤MathLªIdentifierÍ$FÍ$K¥floorÂÂ‘LªIdentifierÍ$LÍ$Q¥frameÂ¥constV«IfStatementÍ$]Í$ªW°BinaryExpressionÍ$aÍ$vY°MemberExpressionÍ$aÍ$qU®ThisExpressionÍ$aÍ$eLªIdentifierÍ$fÍ$q«totalFramesÂÂ¢<=R§LiteralÍ$uÍ$v ¡0M®BlockStatementÍ$xÍ$ª‘[¯ReturnStatementÍ$‡Í$ŸT®CallExpressionÍ$Í$Y°MemberExpressionÍ$Í$–LªIdentifierÍ$Í$’¤MathLªIdentifierÍ$“Í$–£maxÂÂ’R§LiteralÍ$—Í$˜ ¡0LªIdentifierÍ$šÍ$£intÂÀ\³VariableDeclarationÍ$´Í$î‘]²VariableDeclaratorÍ$ºÍ$íLªIdentifierÍ$ºÍ$½£maxT®CallExpressionÍ$ÀÍ$íY°MemberExpressionÍ$ÀÍ$ÈLªIdentifierÍ$ÀÍ$Ä¤MathLªIdentifierÍ$ÅÍ$È£maxÂÂ’R§LiteralÍ$ÉÍ$Ê ¡0W°BinaryExpressionÍ$ÌÍ$ìT®CallExpressionÍ$ÌÍ$èY°MemberExpressionÍ$ÌÍ$ÖLªIdentifierÍ$ÌÍ$Ğ¤MathLªIdentifierÍ$ÑÍ$Ö¥floorÂÂ‘Y°MemberExpressionÍ$×Í$çU®ThisExpressionÍ$×Í$ÛLªIdentifierÍ$ÜÍ$ç«totalFramesÂÂÂ¡-R§LiteralÍ$ëÍ$ì¡1Â¥const[¯ReturnStatementÍ$øÍ%T®CallExpressionÍ$ÿÍ%Y°MemberExpressionÍ$ÿÍ%LªIdentifierÍ$ÿÍ%¤MathLªIdentifierÍ%Í%£minÂÂ’LªIdentifierÍ%Í%£maxT®CallExpressionÍ%Í%Y°MemberExpressionÍ%Í%LªIdentifierÍ%Í%¤MathLªIdentifierÍ%Í%£maxÂÂ’R§LiteralÍ%Í% ¡0LªIdentifierÍ%Í%£intÂÂN°MethodDefinitionÍ%öÍ(ÂÂLªIdentifierÍ%öÍ%ü¦seekTo¦methodO²FunctionExpressionÍ%üÍ(ÀÂÂÂ‘LªIdentifierÍ%ıÍ&¥frameM®BlockStatementÍ&Í(•V«IfStatementÍ&Í&÷W±LogicalExpressionÍ&Í&>W°BinaryExpressionÍ&Í&%Y°MemberExpressionÍ&Í&U®ThisExpressionÍ&Í&LªIdentifierÍ&Í&¤itemÂÂ£===R§LiteralÍ&!Í&%À¤null¢||W°BinaryExpressionÍ&)Í&>Y°MemberExpressionÍ&)Í&9U®ThisExpressionÍ&)Í&-LªIdentifierÍ&.Í&9«totalFramesÂÂ¢<=R§LiteralÍ&=Í&> ¡0M®BlockStatementÍ&@Í&÷“S³ExpressionStatementÍ&Í&¶X´AssignmentExpressionÍ&Í&µ¡=Y°MemberExpressionÍ&Í&­U®ThisExpressionÍ&Í&¡LªIdentifierÍ&¢Í&­«pendingSeekÂÂLªIdentifierÍ&°Í&µ¥frameS³ExpressionStatementÍ&ÄÍ&×X´AssignmentExpressionÍ&ÄÍ&Ö¡=Y°MemberExpressionÍ&ÄÍ&ÎU®ThisExpressionÍ&ÄÍ&ÈLªIdentifierÍ&ÉÍ&Î¥frameÂÂLªIdentifierÍ&ÑÍ&Ö¥frame[¯ReturnStatementÍ&åÍ&ìÀÀS³ExpressionStatementÍ'Í'X´AssignmentExpressionÍ'Í'¡=Y°MemberExpressionÍ'Í'U®ThisExpressionÍ'Í'LªIdentifierÍ'Í'«pendingSeekÂÂQ¯UnaryExpressionÍ'Í'¡-ÃR§LiteralÍ'Í'¡1V«IfStatementÍ'!Í'¼Y°MemberExpressionÍ'%Í'1U®ThisExpressionÍ'%Í')LªIdentifierÍ'*Í'1§playingÂÂM®BlockStatementÍ'3Í'p‘S³ExpressionStatementÍ'BÍ'eT®CallExpressionÍ'BÍ'dY°MemberExpressionÍ'BÍ'WY°MemberExpressionÍ'BÍ'KU®ThisExpressionÍ'BÍ'FLªIdentifierÍ'GÍ'K¤itemÂÂLªIdentifierÍ'LÍ'W«goToAndPlayÂÂ’LªIdentifierÍ'XÍ']¥frameR§LiteralÍ'_Í'cÃ¤trueÂM®BlockStatementÍ'Í'¼‘S³ExpressionStatementÍ'Í'±T®CallExpressionÍ'Í'°Y°MemberExpressionÍ'Í'£Y°MemberExpressionÍ'Í'—U®ThisExpressionÍ'Í'’LªIdentifierÍ'“Í'—¤itemÂÂLªIdentifierÍ'˜Í'£«goToAndStopÂÂ’LªIdentifierÍ'¤Í'©¥frameR§LiteralÍ'«Í'¯Ã¤trueÂS³ExpressionStatementÍ'ÆÍ'ÙX´AssignmentExpressionÍ'ÆÍ'Ø¡=Y°MemberExpressionÍ'ÆÍ'ĞU®ThisExpressionÍ'ÆÍ'ÊLªIdentifierÍ'ËÍ'Ğ¥frameÂÂLªIdentifierÍ'ÓÍ'Ø¥frameS³ExpressionStatementÍ'ãÍ'şX´AssignmentExpressionÍ'ãÍ'ı¡=Y°MemberExpressionÍ'ãÍ'ğU®ThisExpressionÍ'ãÍ'çLªIdentifierÍ'èÍ'ğ¨lastUiMsÂÂT®CallExpressionÍ'óÍ'ıY°MemberExpressionÍ'óÍ'ûLªIdentifierÍ'óÍ'÷¤DateLªIdentifierÍ'øÍ'û£nowÂÂÂN°MethodDefinitionÍ(æÍ)xÂÂLªIdentifierÍ(æÍ(ñ«refreshName¦methodO²FunctionExpressionÍ(ñÍ)xÀÂÂÂM®BlockStatementÍ(ôÍ)x’\³VariableDeclarationÍ(ÿÍ)8‘]²VariableDeclaratorÍ)Í)7LªIdentifierÍ)Í)	¤safeT®CallExpressionÍ)Í)7Y°MemberExpressionÍ)Í) Y°MemberExpressionÍ)Í)U®ThisExpressionÍ)Í)LªIdentifierÍ)Í)§petPathÂÂLªIdentifierÍ)Í) §replaceÂÂ’Ôr^–¤type¥start£end¥value£raw¥regex§LiteralÍ)!Í)1’­[^a-zA-Z0-9_]¡g°/[^a-zA-Z0-9_]/gÔr_’§pattern¥flags­[^a-zA-Z0-9_]¡gR§LiteralÍ)3Í)6¡_£'_'Â¥constS³ExpressionStatementÍ)BÍ)qX´AssignmentExpressionÍ)BÍ)p¡=Y°MemberExpressionÍ)BÍ)RU®ThisExpressionÍ)BÍ)FLªIdentifierÍ)GÍ)R«animateNameÂÂÔr`•¤type¥start£end«expressions¦quasis¯TemplateLiteralÍ)UÍ)p’LªIdentifierÍ)\Í)`¤safeT®CallExpressionÍ)dÍ)nY°MemberExpressionÍ)dÍ)lLªIdentifierÍ)dÍ)h¤DateLªIdentifierÍ)iÍ)l£nowÂÂÂ“Ôra•¤type¥start£end¥value¤tail¯TemplateElementÍ)VÍ)ZÔrb’£raw¦cooked¤pet_¤pet_Âa¯TemplateElementÍ)aÍ)bb¡_¡_Âa¯TemplateElementÍ)oÍ)ob  ÃN°MethodDefinitionÍ)øÍ/²ÂÂLªIdentifierÍ)øÍ)ü¤load¦methodO²FunctionExpressionÍ)üÍ/²ÀÂÂÂM®BlockStatementÍ)ÿÍ/²—V«IfStatementÍ*
+Í*pW±LogicalExpressionÍ*Í*MW±LogicalExpressionÍ*Í*0Y°MemberExpressionÍ*Í*U®ThisExpressionÍ*Í*LªIdentifierÍ*Í*¨releasedÂÂ¢||Q¯UnaryExpressionÍ*Í*0¡!ÃY°MemberExpressionÍ* Í*0U®ThisExpressionÍ* Í*$LªIdentifierÍ*%Í*0«canvasReadyÂÂ¢||W°BinaryExpressionÍ*4Í*MY°MemberExpressionÍ*4Í*GY°MemberExpressionÍ*4Í*@U®ThisExpressionÍ*4Í*8LªIdentifierÍ*9Í*@§petPathÂÂLªIdentifierÍ*AÍ*G¦lengthÂÂ£===R§LiteralÍ*LÍ*M ¡0M®BlockStatementÍ*OÍ*p‘[¯ReturnStatementÍ*^Í*eÀÀS³ExpressionStatementÍ*zÍ*ŠT®CallExpressionÍ*zÍ*‰Y°MemberExpressionÍ*zÍ*‡U®ThisExpressionÍ*zÍ*~LªIdentifierÍ*Í*‡¨teardownÂÂÂS³ExpressionStatementÍ*”Í*ªX´AssignmentExpressionÍ*”Í*©¡=Y°MemberExpressionÍ*”Í*¡U®ThisExpressionÍ*”Í*˜LªIdentifierÍ*™Í*¡¨releasedÂÂR§LiteralÍ*¤Í*©Â¥falseS³ExpressionStatementÍ*´Í*ÇT®CallExpressionÍ*´Í*ÆY°MemberExpressionÍ*´Í*ÄU®ThisExpressionÍ*´Í*¸LªIdentifierÍ*¹Í*Ä«refreshNameÂÂÂS³ExpressionStatementÍ*ÑÍ*ğX´AssignmentExpressionÍ*ÑÍ*ï¡=Y°MemberExpressionÍ*ÑÍ*àU®ThisExpressionÍ*ÑÍ*ÕLªIdentifierÍ*ÖÍ*àªloadedPathÂÂY°MemberExpressionÍ*ãÍ*ïU®ThisExpressionÍ*ãÍ*çLªIdentifierÍ*èÍ*ï§petPathÂÂS³ExpressionStatementÍ*úÍ,]X´AssignmentExpressionÍ*úÍ,\¡=Y°MemberExpressionÍ*úÍ+U®ThisExpressionÍ*úÍ*şLªIdentifierÍ*ÿÍ+¤itemÂÂT®CallExpressionÍ+Í,\Y°MemberExpressionÍ+Í+LªIdentifierÍ+Í+¦lottieLªIdentifierÍ+Í+­loadAnimationÂÂ‘Ôrc”¤type¥start£endªproperties°ObjectExpressionÍ+Í,[™Ôrd™¤type¥start£end¦method©shorthand¨computed£key¥value¤kind¨PropertyÍ+*Í+=ÂÂÂLªIdentifierÍ+*Í+3©containerY°MemberExpressionÍ+5Í+=U®ThisExpressionÍ+5Í+9LªIdentifierÍ+:Í+=£ctxÂÂ¤initd¨PropertyÍ+LÍ+^ÂÂÂLªIdentifierÍ+LÍ+T¨rendererR§LiteralÍ+VÍ+^¦canvas¨'canvas'¤initd¨PropertyÍ+mÍ+wÂÂÂLªIdentifierÍ+mÍ+q¤loopR§LiteralÍ+sÍ+wÃ¤true¤initd¨PropertyÍ+†Í+•ÂÂÂLªIdentifierÍ+†Í+¨autoplayR§LiteralÍ+Í+•Â¥false¤initd¨PropertyÍ+¤Í+ºÂÂÂLªIdentifierÍ+¤Í+¨¤nameY°MemberExpressionÍ+ªÍ+ºU®ThisExpressionÍ+ªÍ+®LªIdentifierÍ+¯Í+º«animateNameÂÂ¤initd¨PropertyÍ+ÉÍ+ßÂÂÂLªIdentifierÍ+ÉÍ+Ô«contentModeR§LiteralÍ+ÖÍ+ß§Contain©'Contain'¤initd¨PropertyÍ+îÍ, ÂÂÂLªIdentifierÍ+îÍ+ò¤pathY°MemberExpressionÍ+ôÍ, U®ThisExpressionÍ+ôÍ+øLªIdentifierÍ+ùÍ, §petPathÂÂ¤initd¨PropertyÍ,Í,$ÂÂÂLªIdentifierÍ,Í,§contextY°MemberExpressionÍ,Í,$U®ThisExpressionÍ,Í,LªIdentifierÍ,Í,$§contextÂÂ¤initd¨PropertyÍ,3Í,BÂÂÂLªIdentifierÍ,3Í,;¨autoSkipR§LiteralÍ,=Í,BÂ¥false¤initÂS³ExpressionStatementÍ,—Í/«T®CallExpressionÍ,—Í/ªY°MemberExpressionÍ,—Í,±Y°MemberExpressionÍ,—Í, U®ThisExpressionÍ,—Í,›LªIdentifierÍ,œÍ, ¤itemÂÂLªIdentifierÍ,¡Í,±°addEventListenerÂÂ’R§LiteralÍ,²Í,½©DOMLoaded«'DOMLoaded'O·ArrowFunctionExpressionÍ,¿Í/©ÀÂÂÂ‘LªIdentifierÍ,ÀÍ,Å¥_argsM®BlockStatementÍ,ÊÍ/©˜V«IfStatementÍ-Í-~W±LogicalExpressionÍ-Í-SW±LogicalExpressionÍ-Í-/Y°MemberExpressionÍ-Í-U®ThisExpressionÍ-Í-LªIdentifierÍ-Í-¨releasedÂÂ¢||W°BinaryExpressionÍ-Í-/Y°MemberExpressionÍ-Í-&U®ThisExpressionÍ-Í-!LªIdentifierÍ-"Í-&¤itemÂÂ£===R§LiteralÍ-+Í-/À¤null¢||W°BinaryExpressionÍ-3Í-SY°MemberExpressionÍ-3Í-BU®ThisExpressionÍ-3Í-7LªIdentifierÍ-8Í-BªloadedPathÂÂ£!==Y°MemberExpressionÍ-GÍ-SU®ThisExpressionÍ-GÍ-KLªIdentifierÍ-LÍ-S§petPathÂÂM®BlockStatementÍ-UÍ-~‘[¯ReturnStatementÍ-hÍ-oÀÀS³ExpressionStatementÍ-ŒÍ-¨T®CallExpressionÍ-ŒÍ-§Y°MemberExpressionÍ-ŒÍ-¡Y°MemberExpressionÍ-ŒÍ-•U®ThisExpressionÍ-ŒÍ-LªIdentifierÍ-‘Í-•¤itemÂÂLªIdentifierÍ-–Í-¡«setSubframeÂÂ‘R§LiteralÍ-¢Í-¦Ã¤trueÂS³ExpressionStatementÍ-ÅÍ-äT®CallExpressionÍ-ÅÍ-ãY°MemberExpressionÍ-ÅÍ-×Y°MemberExpressionÍ-ÅÍ-ÎU®ThisExpressionÍ-ÅÍ-ÉLªIdentifierÍ-ÊÍ-Î¤itemÂÂLªIdentifierÍ-ÏÍ-×¨setSpeedÂÂ‘Y°MemberExpressionÍ-ØÍ-âU®ThisExpressionÍ-ØÍ-ÜLªIdentifierÍ-İÍ-â¥speedÂÂÂS³ExpressionStatementÍ-òÍ.X´AssignmentExpressionÍ-òÍ.¡=Y°MemberExpressionÍ-òÍ.U®ThisExpressionÍ-òÍ-öLªIdentifierÍ-÷Í.«totalFramesÂÂY°MemberExpressionÍ.Í.Y°MemberExpressionÍ.Í.U®ThisExpressionÍ.Í.	LªIdentifierÍ.
+Í.¤itemÂÂLªIdentifierÍ.Í.«totalFramesÂÂS³ExpressionStatementÍ.)Í.NX´AssignmentExpressionÍ.)Í.M¡=Y°MemberExpressionÍ.)Í.7U®ThisExpressionÍ.)Í.-LªIdentifierÍ..Í.7©frameRateÂÂY°MemberExpressionÍ.:Í.MY°MemberExpressionÍ.:Í.CU®ThisExpressionÍ.:Í.>LªIdentifierÍ.?Í.C¤itemÂÂLªIdentifierÍ.DÍ.M©frameRateÂÂS³ExpressionStatementÍ.\Í.uT®CallExpressionÍ.\Í.tY°MemberExpressionÍ.\Í.rU®ThisExpressionÍ.\Í.`LªIdentifierÍ.aÍ.r±bindFrameListenerÂÂÂ\³VariableDeclarationÍ.ƒÍ.¤‘]²VariableDeclaratorÍ.‰Í.£LªIdentifierÍ.‰Í.§pendingY°MemberExpressionÍ.“Í.£U®ThisExpressionÍ.“Í.—LªIdentifierÍ.˜Í.£«pendingSeekÂÂ¥constV«IfStatementÍ.²Í/W°BinaryExpressionÍ.¶Í.ÂLªIdentifierÍ.¶Í.½§pending¢>=R§LiteralÍ.ÁÍ.Â ¡0M®BlockStatementÍ.ÄÍ/F‘S³ExpressionStatementÍ/Í/7T®CallExpressionÍ/Í/6Y°MemberExpressionÍ/Í/U®ThisExpressionÍ/Í/LªIdentifierÍ/Í/¦seekToÂÂ‘T®CallExpressionÍ/Í/5Y°MemberExpressionÍ/Í/,U®ThisExpressionÍ/Í/!LªIdentifierÍ/"Í/,ªclampFrameÂÂ‘LªIdentifierÍ/-Í/4§pendingÂÂV«IfStatementÍ/YÍ/Y°MemberExpressionÍ/]Í/iU®ThisExpressionÍ/]Í/aLªIdentifierÍ/bÍ/i§playingÂÂM®BlockStatementÍ/kÍ/‘S³ExpressionStatementÍ/~Í/T®CallExpressionÍ/~Í/Y°MemberExpressionÍ/~Í/ŒY°MemberExpressionÍ/~Í/‡U®ThisExpressionÍ/~Í/‚LªIdentifierÍ/ƒÍ/‡¤itemÂÂLªIdentifierÍ/ˆÍ/Œ¤playÂÂÂÀÂN°MethodDefinitionÍ/ÖÍ29ÂÂLªIdentifierÍ/ÖÍ/ç±bindFrameListener¦methodO²FunctionExpressionÍ/çÍ29ÀÂÂÂM®BlockStatementÍ/êÍ29”V«IfStatementÍ/õÍ0.W°BinaryExpressionÍ/ùÍ0Y°MemberExpressionÍ/ùÍ0U®ThisExpressionÍ/ùÍ/ıLªIdentifierÍ/şÍ0¤itemÂÂ£===R§LiteralÍ0Í0À¤nullM®BlockStatementÍ0Í0.‘[¯ReturnStatementÍ0Í0#ÀÀV«IfStatementÍ08Í0§W°BinaryExpressionÍ0<Í0QY°MemberExpressionÍ0<Í0HU®ThisExpressionÍ0<Í0@LªIdentifierÍ0AÍ0H§onFrameÂÂ£!==R§LiteralÍ0MÍ0QÀ¤nullM®BlockStatementÍ0SÍ0§‘S³ExpressionStatementÍ0bÍ0œT®CallExpressionÍ0bÍ0›Y°MemberExpressionÍ0bÍ0Y°MemberExpressionÍ0bÍ0kU®ThisExpressionÍ0bÍ0fLªIdentifierÍ0gÍ0k¤itemÂÂLªIdentifierÍ0lÍ0³removeEventListenerÂÂ’R§LiteralÍ0€Í0ŒªenterFrame¬'enterFrame'Y°MemberExpressionÍ0Í0šU®ThisExpressionÍ0Í0’LªIdentifierÍ0“Í0š§onFrameÂÂÂÀS³ExpressionStatementÍ0±Í1ñX´AssignmentExpressionÍ0±Í1ğ¡=Y°MemberExpressionÍ0±Í0½U®ThisExpressionÍ0±Í0µLªIdentifierÍ0¶Í0½§onFrameÂÂO·ArrowFunctionExpressionÍ0ÀÍ1ğÀÂÂÂ‘LªIdentifierÍ0ÁÍ0Æ¥eventM®BlockStatementÍ0ËÍ1ğ”\³VariableDeclarationÍ1Í1$‘]²VariableDeclaratorÍ1Í1#LªIdentifierÍ1Í1£nowT®CallExpressionÍ1Í1#Y°MemberExpressionÍ1Í1!LªIdentifierÍ1Í1¤DateLªIdentifierÍ1Í1!£nowÂÂÂ¥constV«IfStatementÍ12Í1ŠW°BinaryExpressionÍ16Í1_W°BinaryExpressionÍ16Í1ILªIdentifierÍ16Í19£now¡-Y°MemberExpressionÍ1<Í1IU®ThisExpressionÍ1<Í1@LªIdentifierÍ1AÍ1I¨lastUiMsÂÂ¡<LªIdentifierÍ1LÍ1_³UI_FRAME_REFRESH_MSM®BlockStatementÍ1aÍ1Š‘[¯ReturnStatementÍ1tÍ1{ÀÀS³ExpressionStatementÍ1˜Í1¬X´AssignmentExpressionÍ1˜Í1«¡=Y°MemberExpressionÍ1˜Í1¥U®ThisExpressionÍ1˜Í1œLªIdentifierÍ1Í1¥¨lastUiMsÂÂLªIdentifierÍ1¨Í1«£nowS³ExpressionStatementÍ1ºÍ1åX´AssignmentExpressionÍ1ºÍ1ä¡=Y°MemberExpressionÍ1ºÍ1ÄU®ThisExpressionÍ1ºÍ1¾LªIdentifierÍ1¿Í1Ä¥frameÂÂT®CallExpressionÍ1ÇÍ1äY°MemberExpressionÍ1ÇÍ1ÑLªIdentifierÍ1ÇÍ1Ë¤MathLªIdentifierÍ1ÌÍ1Ñ¥floorÂÂ‘Y°MemberExpressionÍ1ÒÍ1ãLªIdentifierÍ1ÒÍ1×¥eventLªIdentifierÍ1ØÍ1ã«currentTimeÂÂÂS³ExpressionStatementÍ1ûÍ22T®CallExpressionÍ1ûÍ21Y°MemberExpressionÍ1ûÍ2Y°MemberExpressionÍ1ûÍ2U®ThisExpressionÍ1ûÍ1ÿLªIdentifierÍ2 Í2¤itemÂÂLªIdentifierÍ2Í2°addEventListenerÂÂ’R§LiteralÍ2Í2"ªenterFrame¬'enterFrame'Y°MemberExpressionÍ2$Í20U®ThisExpressionÍ2$Í2(LªIdentifierÍ2)Í20§onFrameÂÂÂN°MethodDefinitionÍ2hÍ4†ÂÂLªIdentifierÍ2hÍ2p¨teardown¦methodO²FunctionExpressionÍ2pÍ4†ÀÂÂÂM®BlockStatementÍ2sÍ4†–V«IfStatementÍ2~Í3¥W°BinaryExpressionÍ2‚Í2”Y°MemberExpressionÍ2‚Í2‹U®ThisExpressionÍ2‚Í2†LªIdentifierÍ2‡Í2‹¤itemÂÂ£!==R§LiteralÍ2Í2”À¤nullM®BlockStatementÍ2–Í3¥“V«IfStatementÍ2¥Í3BW°BinaryExpressionÍ2©Í2¾Y°MemberExpressionÍ2©Í2µU®ThisExpressionÍ2©Í2­LªIdentifierÍ2®Í2µ§onFrameÂÂ£!==R§LiteralÍ2ºÍ2¾À¤nullM®BlockStatementÍ2ÀÍ3B’S³ExpressionStatementÍ2ÓÍ3T®CallExpressionÍ2ÓÍ3Y°MemberExpressionÍ2ÓÍ2ğY°MemberExpressionÍ2ÓÍ2ÜU®ThisExpressionÍ2ÓÍ2×LªIdentifierÍ2ØÍ2Ü¤itemÂÂLªIdentifierÍ2İÍ2ğ³removeEventListenerÂÂ’R§LiteralÍ2ñÍ2ıªenterFrame¬'enterFrame'Y°MemberExpressionÍ2ÿÍ3U®ThisExpressionÍ2ÿÍ3LªIdentifierÍ3Í3§onFrameÂÂÂS³ExpressionStatementÍ3Í33X´AssignmentExpressionÍ3Í32¡=Y°MemberExpressionÍ3Í3+U®ThisExpressionÍ3Í3#LªIdentifierÍ3$Í3+§onFrameÂÂR§LiteralÍ3.Í32À¤nullÀS³ExpressionStatementÍ3PÍ3{T®CallExpressionÍ3PÍ3zY°MemberExpressionÍ3PÍ3mY°MemberExpressionÍ3PÍ3YU®ThisExpressionÍ3PÍ3TLªIdentifierÍ3UÍ3Y¤itemÂÂLªIdentifierÍ3ZÍ3m³removeEventListenerÂÂ‘R§LiteralÍ3nÍ3y©DOMLoaded«'DOMLoaded'ÂS³ExpressionStatementÍ3‰Í3šX´AssignmentExpressionÍ3‰Í3™¡=Y°MemberExpressionÍ3‰Í3’U®ThisExpressionÍ3‰Í3LªIdentifierÍ3Í3’¤itemÂÂR§LiteralÍ3•Í3™À¤nullÀV«IfStatementÍ3¯Í4W°BinaryExpressionÍ3³Í3ÎY°MemberExpressionÍ3³Í3ÊY°MemberExpressionÍ3³Í3ÃU®ThisExpressionÍ3³Í3·LªIdentifierÍ3¸Í3Ã«animateNameÂÂLªIdentifierÍ3ÄÍ3Ê¦lengthÂÂ¡>R§LiteralÍ3ÍÍ3Î ¡0M®BlockStatementÍ3ĞÍ4‘S³ExpressionStatementÍ3ßÍ4 T®CallExpressionÍ3ßÍ3ÿY°MemberExpressionÍ3ßÍ3íLªIdentifierÍ3ßÍ3å¦lottieLªIdentifierÍ3æÍ3í§destroyÂÂ‘Y°MemberExpressionÍ3îÍ3şU®ThisExpressionÍ3îÍ3òLªIdentifierÍ3óÍ3ş«animateNameÂÂÂÀS³ExpressionStatementÍ4Í4*X´AssignmentExpressionÍ4Í4)¡=Y°MemberExpressionÍ4Í4$U®ThisExpressionÍ4Í4LªIdentifierÍ4Í4$ªloadedPathÂÂR§LiteralÍ4'Í4) ¢''S³ExpressionStatementÍ44Í4CX´AssignmentExpressionÍ44Í4B¡=Y°MemberExpressionÍ44Í4>U®ThisExpressionÍ44Í48LªIdentifierÍ49Í4>¥frameÂÂR§LiteralÍ4AÍ4B ¡0S³ExpressionStatementÍ4MÍ4bX´AssignmentExpressionÍ4MÍ4a¡=Y°MemberExpressionÍ4MÍ4]U®ThisExpressionÍ4MÍ4QLªIdentifierÍ4RÍ4]«totalFramesÂÂR§LiteralÍ4`Í4a ¡0S³ExpressionStatementÍ4lÍ4X´AssignmentExpressionÍ4lÍ4~¡=Y°MemberExpressionÍ4lÍ4zU®ThisExpressionÍ4lÍ4pLªIdentifierÍ4qÍ4z©frameRateÂÂR§LiteralÍ4}Í4~ ¡0N°MethodDefinitionÍ5=Í;øÂÂLªIdentifierÍ5=Í5J­initialRender¦methodO²FunctionExpressionÍ5JÍ;øÀÂÂÂM®BlockStatementÍ5MÍ;ø˜S³ExpressionStatementÍ5XÍ6BT®CallExpressionÍ5XÍ6AY°MemberExpressionÍ5XÍ5vU®ThisExpressionÍ5XÍ5\LªIdentifierÍ5]Í5v¹observeComponentCreation2ÂÂ’O·ArrowFunctionExpressionÍ5wÍ68ÀÂÂÂ’LªIdentifierÍ5xÍ5~¦elmtIdLªIdentifierÍ5€Í5¯isInitialRenderM®BlockStatementÍ5”Í68“S³ExpressionStatementÍ5£Í5¿T®CallExpressionÍ5£Í5¾Y°MemberExpressionÍ5£Í5°LªIdentifierÍ5£Í5©¦ColumnLªIdentifierÍ5ªÍ5°¦createÂÂ‘c°ObjectExpressionÍ5±Í5½‘d¨PropertyÍ5³Í5»ÂÂÂLªIdentifierÍ5³Í5¸¥spaceR§LiteralÍ5ºÍ5»¡4¤initÂS³ExpressionStatementÍ5ÍÍ5õT®CallExpressionÍ5ÍÍ5ôY°MemberExpressionÍ5ÍÍ5âLªIdentifierÍ5ÍÍ5Ó¦ColumnLªIdentifierÍ5ÔÍ5â®justifyContentÂÂ‘Y°MemberExpressionÍ5ãÍ5óLªIdentifierÍ5ãÍ5ì©FlexAlignLªIdentifierÍ5íÍ5ó¦CenterÂÂÂS³ExpressionStatementÍ6Í6-T®CallExpressionÍ6Í6,Y°MemberExpressionÍ6Í6LªIdentifierÍ6Í6	¦ColumnLªIdentifierÍ6
+Í6ªalignItemsÂÂ‘Y°MemberExpressionÍ6Í6+LªIdentifierÍ6Í6$¯HorizontalAlignLªIdentifierÍ6%Í6+¦CenterÂÂÂLªIdentifierÍ6:Í6@¦ColumnÂS³ExpressionStatementÍ6LÍ9FT®CallExpressionÍ6LÍ9EY°MemberExpressionÍ6LÍ6jU®ThisExpressionÍ6LÍ6PLªIdentifierÍ6QÍ6j¹observeComponentCreation2ÂÂ’O·ArrowFunctionExpressionÍ6kÍ9<ÀÂÂÂ’LªIdentifierÍ6lÍ6r¦elmtIdLªIdentifierÍ6tÍ6ƒ¯isInitialRenderM®BlockStatementÍ6ˆÍ9<–S³ExpressionStatementÍ6—Í6¯T®CallExpressionÍ6—Í6®Y°MemberExpressionÍ6—Í6¤LªIdentifierÍ6—Í6¦CanvasLªIdentifierÍ6Í6¤¦createÂÂ‘Y°MemberExpressionÍ6¥Í6­U®ThisExpressionÍ6¥Í6©LªIdentifierÍ6ªÍ6­£ctxÂÂÂS³ExpressionStatementÍ6½Í6ØT®CallExpressionÍ6½Í6×Y°MemberExpressionÍ6½Í6ÉLªIdentifierÍ6½Í6Ã¦CanvasLªIdentifierÍ6ÄÍ6É¥widthÂÂ‘Y°MemberExpressionÍ6ÊÍ6ÖU®ThisExpressionÍ6ÊÍ6ÎLªIdentifierÍ6ÏÍ6Ö§petSizeÂÂÂS³ExpressionStatementÍ6æÍ7T®CallExpressionÍ6æÍ7Y°MemberExpressionÍ6æÍ6óLªIdentifierÍ6æÍ6ì¦CanvasLªIdentifierÍ6íÍ6ó¦heightÂÂ‘Y°MemberExpressionÍ6ôÍ7 U®ThisExpressionÍ6ôÍ6øLªIdentifierÍ6ùÍ7 §petSizeÂÂÂS³ExpressionStatementÍ7Í7:T®CallExpressionÍ7Í79Y°MemberExpressionÍ7Í7&LªIdentifierÍ7Í7¦CanvasLªIdentifierÍ7Í7&¯backgroundColorÂÂ‘Y°MemberExpressionÍ7'Í78LªIdentifierÍ7'Í7,¥ColorLªIdentifierÍ7-Í78«TransparentÂÂÂS³ExpressionStatementÍ7HÍ7qT®CallExpressionÍ7HÍ7pY°MemberExpressionÍ7HÍ7^LªIdentifierÍ7HÍ7N¦CanvasLªIdentifierÍ7OÍ7^¯hitTestBehaviorÂÂ‘Y°MemberExpressionÍ7_Í7oLªIdentifierÍ7_Í7j«HitTestModeLªIdentifierÍ7kÍ7o¤NoneÂÂÂS³ExpressionStatementÍ7Í91T®CallExpressionÍ7Í90Y°MemberExpressionÍ7Í7LªIdentifierÍ7Í7…¦CanvasLªIdentifierÍ7†Í7§onReadyÂÂ‘O·ArrowFunctionExpressionÍ7Í9/ÀÂÂÂM®BlockStatementÍ7”Í9/”S³ExpressionStatementÍ7ÕÍ7ûX´AssignmentExpressionÍ7ÕÍ7ú¡=Y°MemberExpressionÍ7ÕÍ7óY°MemberExpressionÍ7ÕÍ7İU®ThisExpressionÍ7ÕÍ7ÙLªIdentifierÍ7ÚÍ7İ£ctxÂÂLªIdentifierÍ7ŞÍ7óµimageSmoothingEnabledÂÂR§LiteralÍ7öÍ7úÃ¤trueS³ExpressionStatementÍ8Í87X´AssignmentExpressionÍ8Í86¡=Y°MemberExpressionÍ8Í8+Y°MemberExpressionÍ8Í8U®ThisExpressionÍ8Í8LªIdentifierÍ8Í8£ctxÂÂLªIdentifierÍ8Í8+µimageSmoothingQualityÂÂR§LiteralÍ8.Í86¦medium¨'medium'S³ExpressionStatementÍ8IÍ8aX´AssignmentExpressionÍ8IÍ8`¡=Y°MemberExpressionÍ8IÍ8YU®ThisExpressionÍ8IÍ8MLªIdentifierÍ8NÍ8Y«canvasReadyÂÂR§LiteralÍ8\Í8`Ã¤trueV«IfStatementÍ8sÍ9 W°BinaryExpressionÍ8wÍ8‰Y°MemberExpressionÍ8wÍ8€U®ThisExpressionÍ8wÍ8{LªIdentifierÍ8|Í8€¤itemÂÂ£!==R§LiteralÍ8…Í8‰À¤nullM®BlockStatementÍ8‹Í8Ó‘S³ExpressionStatementÍ8¢Í8µT®CallExpressionÍ8¢Í8´Y°MemberExpressionÍ8¢Í8²Y°MemberExpressionÍ8¢Í8«U®ThisExpressionÍ8¢Í8¦LªIdentifierÍ8§Í8«¤itemÂÂLªIdentifierÍ8¬Í8²¦resizeÂÂÂM®BlockStatementÍ8êÍ9 ‘S³ExpressionStatementÍ9Í9T®CallExpressionÍ9Í9Y°MemberExpressionÍ9Í9
+U®ThisExpressionÍ9Í9LªIdentifierÍ9Í9
+¤loadÂÂÂÂLªIdentifierÍ9>Í9D¦CanvasÂS³ExpressionStatementÍ9PÍ9]T®CallExpressionÍ9PÍ9\Y°MemberExpressionÍ9PÍ9ZLªIdentifierÍ9PÍ9V¦CanvasLªIdentifierÍ9WÍ9Z£popÂÂÂS³ExpressionStatementÍ9gÍ:«T®CallExpressionÍ9gÍ:ªY°MemberExpressionÍ9gÍ9…U®ThisExpressionÍ9gÍ9kLªIdentifierÍ9lÍ9…¹observeComponentCreation2ÂÂ’O·ArrowFunctionExpressionÍ9†Í:£ÀÂÂÂ’LªIdentifierÍ9‡Í9¦elmtIdLªIdentifierÍ9Í9¯isInitialRenderM®BlockStatementÍ9£Í:£“S³ExpressionStatementÍ9ÕÍ:
+T®CallExpressionÍ9ÕÍ:	Y°MemberExpressionÍ9ÕÍ9àLªIdentifierÍ9ÕÍ9Ù¤TextLªIdentifierÍ9ÚÍ9à¦createÂÂ‘`¯TemplateLiteralÍ9áÍ:’Y°MemberExpressionÍ9æÍ9ğU®ThisExpressionÍ9æÍ9êLªIdentifierÍ9ëÍ9ğ¥frameÂÂY°MemberExpressionÍ9öÍ:U®ThisExpressionÍ9öÍ9úLªIdentifierÍ9ûÍ:«totalFramesÂÂ“a¯TemplateElementÍ9âÍ9äb¤å¸§ ¤å¸§ Âa¯TemplateElementÍ9ñÍ9ôb£ / £ / Âa¯TemplateElementÍ:Í:b  ÃÂS³ExpressionStatementÍ:;Í:MT®CallExpressionÍ:;Í:LY°MemberExpressionÍ:;Í:HLªIdentifierÍ:;Í:?¤TextLªIdentifierÍ:@Í:H¨fontSizeÂÂ‘R§LiteralÍ:IÍ:K¢11ÂS³ExpressionStatementÍ:~Í:˜T®CallExpressionÍ:~Í:—Y°MemberExpressionÍ:~Í:ŒLªIdentifierÍ:~Í:‚¤TextLªIdentifierÍ:ƒÍ:Œ©fontColorÂÂ‘R§LiteralÍ:Í:–§#999999©'#999999'ÂLªIdentifierÍ:¥Í:©¤TextÂS³ExpressionStatementÍ:ÔÍ:ßT®CallExpressionÍ:ÔÍ:ŞY°MemberExpressionÍ:ÔÍ:ÜLªIdentifierÍ:ÔÍ:Ø¤TextLªIdentifierÍ:ÙÍ:Ü£popÂÂÂS³ExpressionStatementÍ:éÍ;ÅT®CallExpressionÍ:éÍ;ÄY°MemberExpressionÍ:éÍ;U®ThisExpressionÍ:éÍ:íLªIdentifierÍ:îÍ;¹observeComponentCreation2ÂÂ’O·ArrowFunctionExpressionÍ;Í;½ÀÂÂÂ’LªIdentifierÍ;	Í;¦elmtIdLªIdentifierÍ;Í; ¯isInitialRenderM®BlockStatementÍ;%Í;½“S³ExpressionStatementÍ;4Í;jT®CallExpressionÍ;4Í;iY°MemberExpressionÍ;4Í;?LªIdentifierÍ;4Í;8¤TextLªIdentifierÍ;9Í;?¦createÂÂ‘`¯TemplateLiteralÍ;@Í;h’Y°MemberExpressionÍ;CÍ;QU®ThisExpressionÍ;CÍ;GLªIdentifierÍ;HÍ;Q©frameRateÂÂY°MemberExpressionÍ;[Í;eU®ThisExpressionÍ;[Í;_LªIdentifierÍ;`Í;e¥speedÂÂ“a¯TemplateElementÍ;AÍ;Ab  Âa¯TemplateElementÍ;RÍ;Yb¨ fps Â· ¨ fps Â· Âa¯TemplateElementÍ;fÍ;gb¡x¡xÃÂS³ExpressionStatementÍ;xÍ;ŠT®CallExpressionÍ;xÍ;‰Y°MemberExpressionÍ;xÍ;…LªIdentifierÍ;xÍ;|¤TextLªIdentifierÍ;}Í;…¨fontSizeÂÂ‘R§LiteralÍ;†Í;ˆ¢11ÂS³ExpressionStatementÍ;˜Í;²T®CallExpressionÍ;˜Í;±Y°MemberExpressionÍ;˜Í;¦LªIdentifierÍ;˜Í;œ¤TextLªIdentifierÍ;Í;¦©fontColorÂÂ‘R§LiteralÍ;§Í;°§#999999©'#999999'ÂLªIdentifierÍ;¿Í;Ã¤TextÂS³ExpressionStatementÍ;ÏÍ;ÚT®CallExpressionÍ;ÏÍ;ÙY°MemberExpressionÍ;ÏÍ;×LªIdentifierÍ;ÏÍ;Ó¤TextLªIdentifierÍ;ÔÍ;×£popÂÂÂS³ExpressionStatementÍ;äÍ;ñT®CallExpressionÍ;äÍ;ğY°MemberExpressionÍ;äÍ;îLªIdentifierÍ;äÍ;ê¦ColumnLªIdentifierÍ;ëÍ;î£popÂÂÂN°MethodDefinitionÍ;şÍ<6ÂÂLªIdentifierÍ;şÍ<¨rerender¦methodO²FunctionExpressionÍ<Í<6ÀÂÂÂM®BlockStatementÍ<	Í<6‘S³ExpressionStatementÍ<Í</T®CallExpressionÍ<Í<.Y°MemberExpressionÍ<Í<,U®ThisExpressionÍ<Í<LªIdentifierÍ<Í<,³updateDirtyElementsÂÂÂÀ‘Ôre•¤type¥start£endªspecifiers¦source±ImportDeclarationÌ€Ì¢‘Ôrf”¤type¥start£end¥local¶ImportDefaultSpecifierÌ‡ÌLªIdentifierÌ‡Ì¦lottieR§LiteralÌ“Ì¡¬@ohos/lottie®'@ohos/lottie'

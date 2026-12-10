@@ -1,0 +1,11 @@
+{
+  "app": {
+    // 包名：改成自己的可以避免和别的 App 冲突
+    "bundleName": "com.example.lottiepetverb",
+    "vendor": "example",
+    "versionCode": 1000000,
+    "versionName": "1.0.0",
+    "icon": "$media:layered_image",
+    "label": "$string:app_name"
+  }
+}

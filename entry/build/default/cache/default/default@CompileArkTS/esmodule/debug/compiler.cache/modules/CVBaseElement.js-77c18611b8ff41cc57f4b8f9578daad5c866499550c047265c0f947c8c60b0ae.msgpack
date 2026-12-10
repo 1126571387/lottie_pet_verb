@@ -1,0 +1,1053 @@
+Ôr@Ÿªassertions¤code´customTransformCache¬dependencies¢id¤meta±moduleSideEffects¬originalCode±originalSourcemap«resolvedIds®sourcemapChainµsyntheticNamedExportsµtransformDependencies®transformFiles¨cacheAstÔrAÚ6×import assetManager from '../../utils/helpers/assetManager';
+import getBlendMode from '../../utils/helpers/blendModes';
+import Matrix from '../../3rd_party/transformation-matrix';
+import CVEffects from './CVEffects';
+import CVMaskElement from './CVMaskElement';
+
+function CVBaseElement() {
+}
+
+let operationsMap = {
+  1: 'destination-in',
+  2: 'destination-out',
+  3: 'destination-in',
+  4: 'destination-out',
+};
+
+CVBaseElement.prototype = {
+  createElements: function () {},
+  initRendererElement: function () {},
+  createContainerElements: function () {
+    // If the layer is masked we will use two buffers to store each different states of the drawing
+    // This solution is not ideal for several reason. But unfortunately, because of the recursive
+    // nature of the render tree, it's the only simple way to make sure one inner mask doesn't override an outer mask.
+    // TODO: try to reduce the size of these buffers to the size of the composition containing the layer
+    // It might be challenging because the layer most likely is transformed in some way
+    this.canvasContext = this.globalData.canvasContext;
+    this.transformCanvas = this.globalData.transformCanvas;
+    this.renderableEffectsManager = new CVEffects(this);
+  },
+  createContent: function () {},
+  setBlendMode: function () {
+    let globalData = this.globalData;
+    if (globalData.blendMode !== this.data.bm) {
+      globalData.blendMode = this.data.bm;
+      let blendModeValue = getBlendMode(this.data.bm);
+      globalData.canvasContext.globalCompositeOperation = blendModeValue;
+    }
+  },
+  createRenderableComponents: function () {
+    this.maskManager = new CVMaskElement(this.data, this);
+  },
+  hideElement: function () {
+    if (!this.hidden && (!this.isInRange || this.isTransparent)) {
+      this.hidden = true;
+    }
+  },
+  showElement: function () {
+    if (this.isInRange && !this.isTransparent) {
+      this.hidden = false;
+      this._isFirstFrame = true;
+      this.maskManager._isFirstFrame = true;
+    }
+  },
+  clearCanvas: function (canvasContext) {
+    canvasContext.clearRect(
+      this.transformCanvas.tx,
+      this.transformCanvas.ty,
+      this.transformCanvas.w * this.transformCanvas.sx,
+      this.transformCanvas.h * this.transformCanvas.sy
+    );
+  },
+  prepareLayer: function () {
+    if (this.data.tt >= 1) {
+      this._prepareTrackMatte();
+    } else {
+      this._prepareSetMatte();
+    }
+  },
+  // track matte(tt>=1)ï¼šä¼˜å…ˆç”¨ clip æ–¹å¼ï¼ˆåœ¨ _beginLayerRender çš„ saveLayer ä¹‹åè£å‰ªï¼‰ï¼Œ
+  // ä¸æ”¯æŒ clip æ—¶å›é€€åˆ° saveLayer åŒç¼“å†² + destination-in åˆæˆã€‚
+  _prepareTrackMatte: function () {
+    let ctx = this.canvasContext;
+    let tt = this.data.tt;
+    let mask = this.comp.getElementById('tp' in this.data ? this.data.tp : this.data.ind - 1);
+    if (mask && typeof mask.buildFillPath === 'function' && (tt === 1 || tt === 3) && ctx.save && ctx.clip) {
+      // clip-based matte applied in _beginLayerRender (after saveLayer, on the content surface)
+      this._clipMatte = mask;
+      return;
+    }
+    this._clipMatte = null;
+    if (!ctx.saveLayer) {
+      return;
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.saveLayer();
+    //ä¿å­˜é€’å½’å›¾å±‚
+    ctx.saveLayer();
+    //å¯¹ä¹‹å‰çš„æ··åˆæ¨¡å¼è¿˜åŸæˆé»˜è®¤æ¨¡å¼
+    ctx.globalCompositeOperation = 'source-over';
+  },
+  // Set Matte æ•ˆæœ(ty=28)ç”± CVMatte3Effect æ³¨å†Œå¤„ç†ï¼šæŸ¥è¯¢æœ¬å›¾å±‚æ•ˆæœä¸­çš„ getMatteElementï¼Œ
+  // å–ç›®æ ‡å›¾å±‚å¡«å……å½¢çŠ¶ä½œä¸º clipï¼ˆä¸ tt é®ç½©èµ°åŒä¸€ _beginLayerRender clip è·¯å¾„ï¼‰ã€‚
+  _prepareSetMatte: function () {
+    let smMask = this._findSetMatteMask();
+    let smCtx = this.canvasContext;
+    if (smMask && typeof smMask.buildFillPath === 'function' && smCtx.save && smCtx.clip) {
+      this._clipMatte = smMask;
+    } else {
+      this._clipMatte = null;
+    }
+  },
+  // éå†æœ¬å›¾å±‚æ‰€æœ‰æ•ˆæœï¼Œæ‰¾åˆ°ç¬¬ä¸€ä¸ªèƒ½æä¾› getMatteElement çš„æ•ˆæœå¹¶è¿”å›å…¶ç›®æ ‡å›¾å±‚ã€‚
+  _findSetMatteMask: function () {
+    let em = this.renderableEffectsManager;
+    if (!em) {
+      return null;
+    }
+    let allEffects = [].concat(em.preContentFilters || [], em.postFilters || [], em.filters || []);
+    let i;
+    let eLen = allEffects.length;
+    for (i = 0; i < eLen; i += 1) {
+      let target = this._tryGetMatteFromEffect(allEffects[i]);
+      if (target) {
+        return target;
+      }
+    }
+    return null;
+  },
+  _tryGetMatteFromEffect: function (effect) {
+    if (!effect || typeof effect.getMatteElement !== 'function') {
+      return null;
+    }
+    return effect.getMatteElement();
+  },
+  exitLayer: function () {
+    if (this.data.tt >= 1) {
+      if (this._clipMatte) {
+        // clip-based matte handled in _beginLayerRender/_endLayerRender
+        this._clipMatte = null;
+        return;
+      }
+      if (!this.canvasContext.saveLayer || !this.canvasContext.restoreLayer) {
+        return;
+      }
+      //æ¢å¤å›¾å±‚
+      this.canvasContext.restoreLayer();
+      //å°†é€’å½’å›¾å±‚å’ŒmaskåŠ¨æ•ˆå›¾å±‚è¿›è¡ŒæŒ‡å®šæ··åˆ
+      this.canvasContext.globalCompositeOperation = operationsMap[this.data.tt];
+      //ä¿å­˜maskåŠ¨æ•ˆå±‚
+      this.canvasContext.saveLayer();
+      //å¯¹ä¹‹å‰çš„æ··åˆæ¨¡å¼è¿˜åŸæˆé»˜è®¤æ¨¡å¼
+      this.canvasContext.globalCompositeOperation = 'source-over';
+      // We draw the mask
+      const mask = this.comp.getElementById('tp' in this.data ? this.data.tp : this.data.ind - 1);
+      mask?.renderFrame(true);
+      //æ¢å¤maskåŠ¨æ•ˆå±‚ï¼Œå°†matteä¸å†…å®¹æŒ‰destination-inæ··åˆ
+      this.canvasContext.restoreLayer();
+      //æ¢å¤é€’å½’å›¾å±‚å‰ï¼Œå¿…é¡»å°†æ··åˆæ¨¡å¼é‡ç½®ä¸ºsource-overï¼Œ
+      //å¦åˆ™restoreLayerä¼šæŠŠdestination-inå¸¦å…¥ä¸»ç”»å¸ƒåˆæˆï¼Œå¯¼è‡´ç©ºç”»å¸ƒä¸Šdestination-inåæ— å†…å®¹
+      this.canvasContext.globalCompositeOperation = 'source-over';
+      this.canvasContext.restoreLayer();
+      this.canvasContext.globalCompositeOperation = 'source-over';
+    }
+  },
+  renderFrame: function (forceRender) {
+    if (this.hidden || this.data.hd) {
+      return;
+    }
+    if (this.data.td === 1 && !forceRender) {
+      return;
+    }
+    this.renderTransform && this.renderTransform();
+    this.renderRenderable && this.renderRenderable();
+    this.setBlendMode();
+    let forceRealStack = this.data.ty === 0;
+    //å¼€å§‹å¤„ç†maskæ•°æ®ï¼šåŒ…å«ä¸¤å±‚layeræ•°æ®ï¼Œéœ€è¦åˆ›å»ºä¸¤ä¸ªç¦»å±ç»˜åˆ¶ä¸Šä¸‹æ–‡
+    this.prepareLayer();
+    this.globalData.renderer.save(forceRealStack);
+    this.globalData.renderer.ctxTransform(this.finalTransform.mat.props);
+    this.globalData.renderer.ctxOpacity(this.finalTransform.mProp.o.v);
+    let state = this._computeLayerState();
+    this._beginLayerRender(state);
+    this.renderInnerContent && this.renderInnerContent();
+    this._endLayerRender(state);
+    this.globalData.renderer.restore(forceRealStack);
+    //å°†ä¸¤ä¸ªlayeræ•°æ®åˆ†åˆ«ç»˜åˆ¶åˆ°ä¸¤ä¸ªç¦»å±ç”»å¸ƒä¸Šï¼Œé€šè¿‡å°†ç¦»å±ç»˜åˆ¶æ•°æ®ç»“åˆæ··åˆæ¨¡å¼ç»˜åˆ¶åˆ°å½“å‰æ˜¾ç¤ºç”»å¸ƒä¸Šï¼Œå®ç°maskæ•ˆæœ
+    this.exitLayer();
+    this._resetShadowAndFilter();
+    if (this._isFirstFrame) {
+      this._isFirstFrame = false;
+    }
+  },
+  _computeLayerState: function () {
+    let hasPreContentEffects = this.renderableEffectsManager &&
+      this.renderableEffectsManager.preContentFilters &&
+      this.renderableEffectsManager.preContentFilters.length &&
+      this.canvasContext.saveLayer;
+    let hasPostEffects = this.renderableEffectsManager &&
+      this.renderableEffectsManager.postFilters &&
+      this.renderableEffectsManager.postFilters.length &&
+      this.canvasContext.saveLayer;
+    // æ•ˆæœå¯å£°æ˜ç»•è¿‡é®ç½©ï¼ˆå¦‚ Stroke åœ¨ Paint Style 1/2 ä¸‹ï¼Œæè¾¹å³å›¾å±‚å†…å®¹ï¼Œ
+    // å¯¹æ ‡ SVGStrokeEffect çš„ layerElement.removeAttribute('mask')ï¼‰
+    let bypassMasks = this.renderableEffectsManager &&
+      typeof this.renderableEffectsManager.bypassesMasks === 'function' &&
+      this.renderableEffectsManager.bypassesMasks();
+    let hasMaskSupport = this.maskManager.hasMasks && this.canvasContext.saveLayer && !bypassMasks;
+    let useClipMask = this.maskManager.hasMasks && !hasPreContentEffects &&
+      !hasPostEffects && !bypassMasks && typeof this.maskManager.isAllAddMode === 'function' &&
+      this.maskManager.isAllAddMode();
+    let needsOuterLayer = hasPreContentEffects || hasPostEffects || (hasMaskSupport && !useClipMask);
+    return {
+      hasPreContentEffects: hasPreContentEffects,
+      hasPostEffects: hasPostEffects,
+      hasMaskSupport: hasMaskSupport,
+      useClipMask: useClipMask,
+      needsOuterLayer: needsOuterLayer,
+    };
+  },
+  _beginLayerRender: function (state) {
+    if (state.needsOuterLayer) {
+      this.canvasContext.saveLayer();
+    }
+    // track-matte clipï¼šå¿…é¡»åœ¨ saveLayer ä¹‹ååº”ç”¨ï¼Œä½¿å…¶è½åœ¨å†…å®¹æ‰€åœ¨ç¼“å†²å±‚ä¸Šï¼›
+    // ArkTS çš„ saveLayer ä¸ç»§æ‰¿çˆ¶ç”»å¸ƒçš„ clipï¼Œæ•…æ­¤å¤„ï¼ˆç¼“å†²å±‚å†…ï¼‰é‡æ–°å»ºç«‹è£å‰ªã€‚
+    if (this._clipMatte) {
+      this._clipMatteApplied = true;
+      let renderer = this.globalData.renderer;
+      let ctxData = renderer.contextData;
+      // çˆ¶çº§ contextDataï¼ˆcomp å˜æ¢ï¼‰â€”â€”ä½äºå½“å‰æ ˆçš„ä¸‹ä¸€å±‚
+      let compProps = ctxData.saved[ctxData.cArrPos - 1];
+      this.canvasContext.save();
+      renderer.save(false);
+      // å°†å˜æ¢é‡ç½®ä¸º comp âˆ˜ matteï¼ˆä¸é®ç½©å±‚æ­£å¸¸æ¸²æŸ“æ—¶çš„å˜æ¢ç©ºé—´ä¸€è‡´ï¼‰
+      if (this._clipMatte.renderTransform) {
+        this._clipMatte.renderTransform();
+      }
+      let m = this.mHelper;
+      m.cloneFromProps(this._clipMatte.finalTransform.mat.props);
+      m.transform(
+        compProps[0], compProps[1], compProps[2], compProps[3],
+        compProps[4], compProps[5], compProps[6], compProps[7],
+        compProps[8], compProps[9], compProps[10], compProps[11],
+        compProps[12], compProps[13], compProps[14], compProps[15]
+      );
+      ctxData.cTr.cloneFromProps(m.props);
+      ctxData.cO = 1;
+      this._clipMatte.buildFillPath(this.canvasContext);
+      renderer.restore(false);
+    } else {
+      this._clipMatteApplied = false;
+    }
+    if (state.useClipMask) {
+      this.canvasContext.save();
+      this.maskManager.applyClipMask(this.canvasContext);
+    }
+    // è‹¥å­˜åœ¨éœ€è¦è£å‰ªçš„æ•ˆæœï¼ˆå¦‚ Drop Shadowï¼‰ï¼Œç”¨å†…å®¹ bbox è£å‰ªå›¾å±‚ç¼“å†²åŒºï¼Œ
+    // ä¸ SVG æ¸²æŸ“å™¨ filterSize=100% ä¸€è‡´â€”â€”é˜´å½±è¢«è£åˆ°æ–¹å½¢ bbox å†…ï¼Œ
+    // ä¸é€æ˜å†…å®¹é®æŒ¡ååªåœ¨åº•éƒ¨ä¸¤è§’ï¼ˆæ–¹å½¢ï¼‰é€å‡ºã€‚
+    // drawLayer è‡ªèº«ç”¨ renderer.save/restore+setTransform å¹³è¡¡çŠ¶æ€ï¼Œæ•…è¿™é‡Œ
+    // canvasContext.save/clip/restore ä¸ clearCanvas çš„ contextData ä¿æŒä¸€è‡´ã€‚
+    let clipRect = this.resolveContentClipRect();
+    if (clipRect) {
+      this.canvasContext.save();
+      this.canvasContext.beginPath();
+      this.canvasContext.rect(clipRect.x, clipRect.y, clipRect.w, clipRect.h);
+      this.canvasContext.clip();
+    }
+    state.clipRect = clipRect;
+    if (state.hasPreContentEffects) {
+      this.renderableEffectsManager.renderFramePreContent();
+    }
+  },
+  _endLayerRender: function (state) {
+    // å†…å®¹ç»˜åˆ¶åæ’¤é”€è£å‰ªä¸é˜´å½±çŠ¶æ€ï¼ˆclip ä»…èƒ½é€šè¿‡ restore ç§»é™¤ï¼‰
+    if (state.clipRect) {
+      this.canvasContext.restore();
+    }
+    this.canvasContext.filter = 'none';
+    //é‡ç½®é˜´å½±çŠ¶æ€ï¼Œé˜²æ­¢ restoreLayer åˆæˆåŠåç»­å›¾å±‚å¸¦ä¸Šé˜´å½±
+    this.canvasContext.shadowColor = 'rgba(0,0,0,0)';
+    this.canvasContext.shadowBlur = 0;
+    this.canvasContext.shadowOffsetX = 0;
+    this.canvasContext.shadowOffsetY = 0;
+    if (state.hasPostEffects) {
+      this.renderableEffectsManager.renderFramePostContent();
+    }
+    if (state.useClipMask) {
+      this.canvasContext.restore();
+    } else {
+      this.applyMaskAlpha(state.hasMaskSupport);
+    }
+    if (this._clipMatteApplied) {
+      this.canvasContext.restore();
+      this._clipMatteApplied = false;
+    }
+    if (state.needsOuterLayer && this.canvasContext.restoreLayer) {
+      this.canvasContext.restoreLayer();
+    }
+  },
+  _resetShadowAndFilter: function () {
+    //æ¢å¤é«˜æ–¯æ¨¡ç³Šçš„é»˜è®¤å€¼ï¼Œé˜²æ­¢éé«˜æ–¯æ¨¡ç³Šå›¾å±‚ä¹Ÿé«˜æ–¯æ¨¡ç³Š
+    this.canvasContext.filter = 'blur(0px)';
+    //å…œåº•é‡ç½®é˜´å½±çŠ¶æ€ï¼Œé˜²æ­¢è·¨å›¾å±‚æ³„æ¼
+    this.canvasContext.shadowColor = 'rgba(0,0,0,0)';
+    this.canvasContext.shadowBlur = 0;
+    this.canvasContext.shadowOffsetX = 0;
+    this.canvasContext.shadowOffsetY = 0;
+  },
+  applyMaskAlpha: function (hasMaskSupport) {
+    if (!hasMaskSupport) {
+      return;
+    }
+    this.canvasContext.globalCompositeOperation = 'destination-in';
+    this.canvasContext.saveLayer();
+    this.canvasContext.globalCompositeOperation = 'source-over';
+    this.maskManager.renderMaskAlpha();
+    this.canvasContext.restoreLayer();
+    this.canvasContext.globalCompositeOperation = 'source-over';
+  },
+  // è‹¥ä»»ä¸€æ•ˆæœå£°æ˜ clipToContentï¼ˆå¦‚ Drop Shadowï¼‰ï¼Œä¸”æœ¬å…ƒç´ èƒ½æä¾›å†…å®¹ bboxï¼Œ
+  // è¿”å› {x,y,w,h}ï¼ˆå›¾å±‚æœ¬åœ°ç©ºé—´ï¼‰ï¼Œä¾› saveLayer è£å‰ªï¼›å¦åˆ™è¿”å› nullã€‚
+  resolveContentClipRect: function () {
+    let mgr = this.renderableEffectsManager;
+    if (!mgr) {
+      return null;
+    }
+    let filters = [].concat(mgr.preContentFilters || [], mgr.postFilters || [], mgr.filters || []);
+    let wantsClip = false;
+    let i;
+    for (i = 0; i < filters.length; i += 1) {
+      if (filters[i] && filters[i].clipToContent) {
+        wantsClip = true;
+        break;
+      }
+    }
+    if (!wantsClip) {
+      return null;
+    }
+    if (typeof this.getContentClipRect === 'function') {
+      return this.getContentClipRect();
+    }
+    return null;
+  },
+  changeColor: function (color, endColor, index) {
+    this._isFirstFrame = true;
+    this.renderShapeColor && this.renderShapeColor(color, endColor, index);
+  },
+  destroy: function () {
+    this.canvasContext = null;
+    this.data = null;
+    this.globalData = null;
+    this.maskManager.destroy();
+  },
+  mHelper: new Matrix(),
+};
+CVBaseElement.prototype.hide = CVBaseElement.prototype.hideElement;
+CVBaseElement.prototype.show = CVBaseElement.prototype.showElement;
+
+export default CVBaseElement;
+Â•ÙC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\helpers\assetManager.jsÙ›C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\helpers\blendModes.jsÙ¢C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\3rd_party\transformation-matrix.jsÙ¤C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\elements\canvasElements\CVEffects.jsÙ¨C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\elements\canvasElements\CVMaskElement.jsÙ¨C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\elements\canvasElements\CVBaseElement.jsÔrB˜±isLocalDependency¯isNodeEntryFile§pkgPath§pkgNameªpkgVersion±belongProjectPath±dependencyPkgInfo¨commonjsÂÂÙsC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie¬@ohos/lottie¦2.0.38Ù6C:\workspace\project\HarmonyOS_Project\lottie_pet_verbÔrC’§pkgNameªpkgVersion¬@ohos/lottie¦2.0.38ÔrD’°hasDefaultExportªisCommonJSÃÂÃÚ6×import assetManager from '../../utils/helpers/assetManager';
+import getBlendMode from '../../utils/helpers/blendModes';
+import Matrix from '../../3rd_party/transformation-matrix';
+import CVEffects from './CVEffects';
+import CVMaskElement from './CVMaskElement';
+
+function CVBaseElement() {
+}
+
+let operationsMap = {
+  1: 'destination-in',
+  2: 'destination-out',
+  3: 'destination-in',
+  4: 'destination-out',
+};
+
+CVBaseElement.prototype = {
+  createElements: function () {},
+  initRendererElement: function () {},
+  createContainerElements: function () {
+    // If the layer is masked we will use two buffers to store each different states of the drawing
+    // This solution is not ideal for several reason. But unfortunately, because of the recursive
+    // nature of the render tree, it's the only simple way to make sure one inner mask doesn't override an outer mask.
+    // TODO: try to reduce the size of these buffers to the size of the composition containing the layer
+    // It might be challenging because the layer most likely is transformed in some way
+    this.canvasContext = this.globalData.canvasContext;
+    this.transformCanvas = this.globalData.transformCanvas;
+    this.renderableEffectsManager = new CVEffects(this);
+  },
+  createContent: function () {},
+  setBlendMode: function () {
+    let globalData = this.globalData;
+    if (globalData.blendMode !== this.data.bm) {
+      globalData.blendMode = this.data.bm;
+      let blendModeValue = getBlendMode(this.data.bm);
+      globalData.canvasContext.globalCompositeOperation = blendModeValue;
+    }
+  },
+  createRenderableComponents: function () {
+    this.maskManager = new CVMaskElement(this.data, this);
+  },
+  hideElement: function () {
+    if (!this.hidden && (!this.isInRange || this.isTransparent)) {
+      this.hidden = true;
+    }
+  },
+  showElement: function () {
+    if (this.isInRange && !this.isTransparent) {
+      this.hidden = false;
+      this._isFirstFrame = true;
+      this.maskManager._isFirstFrame = true;
+    }
+  },
+  clearCanvas: function (canvasContext) {
+    canvasContext.clearRect(
+      this.transformCanvas.tx,
+      this.transformCanvas.ty,
+      this.transformCanvas.w * this.transformCanvas.sx,
+      this.transformCanvas.h * this.transformCanvas.sy
+    );
+  },
+  prepareLayer: function () {
+    if (this.data.tt >= 1) {
+      this._prepareTrackMatte();
+    } else {
+      this._prepareSetMatte();
+    }
+  },
+  // track matte(tt>=1)ï¼šä¼˜å…ˆç”¨ clip æ–¹å¼ï¼ˆåœ¨ _beginLayerRender çš„ saveLayer ä¹‹åè£å‰ªï¼‰ï¼Œ
+  // ä¸æ”¯æŒ clip æ—¶å›é€€åˆ° saveLayer åŒç¼“å†² + destination-in åˆæˆã€‚
+  _prepareTrackMatte: function () {
+    let ctx = this.canvasContext;
+    let tt = this.data.tt;
+    let mask = this.comp.getElementById('tp' in this.data ? this.data.tp : this.data.ind - 1);
+    if (mask && typeof mask.buildFillPath === 'function' && (tt === 1 || tt === 3) && ctx.save && ctx.clip) {
+      // clip-based matte applied in _beginLayerRender (after saveLayer, on the content surface)
+      this._clipMatte = mask;
+      return;
+    }
+    this._clipMatte = null;
+    if (!ctx.saveLayer) {
+      return;
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.saveLayer();
+    //ä¿å­˜é€’å½’å›¾å±‚
+    ctx.saveLayer();
+    //å¯¹ä¹‹å‰çš„æ··åˆæ¨¡å¼è¿˜åŸæˆé»˜è®¤æ¨¡å¼
+    ctx.globalCompositeOperation = 'source-over';
+  },
+  // Set Matte æ•ˆæœ(ty=28)ç”± CVMatte3Effect æ³¨å†Œå¤„ç†ï¼šæŸ¥è¯¢æœ¬å›¾å±‚æ•ˆæœä¸­çš„ getMatteElementï¼Œ
+  // å–ç›®æ ‡å›¾å±‚å¡«å……å½¢çŠ¶ä½œä¸º clipï¼ˆä¸ tt é®ç½©èµ°åŒä¸€ _beginLayerRender clip è·¯å¾„ï¼‰ã€‚
+  _prepareSetMatte: function () {
+    let smMask = this._findSetMatteMask();
+    let smCtx = this.canvasContext;
+    if (smMask && typeof smMask.buildFillPath === 'function' && smCtx.save && smCtx.clip) {
+      this._clipMatte = smMask;
+    } else {
+      this._clipMatte = null;
+    }
+  },
+  // éå†æœ¬å›¾å±‚æ‰€æœ‰æ•ˆæœï¼Œæ‰¾åˆ°ç¬¬ä¸€ä¸ªèƒ½æä¾› getMatteElement çš„æ•ˆæœå¹¶è¿”å›å…¶ç›®æ ‡å›¾å±‚ã€‚
+  _findSetMatteMask: function () {
+    let em = this.renderableEffectsManager;
+    if (!em) {
+      return null;
+    }
+    let allEffects = [].concat(em.preContentFilters || [], em.postFilters || [], em.filters || []);
+    let i;
+    let eLen = allEffects.length;
+    for (i = 0; i < eLen; i += 1) {
+      let target = this._tryGetMatteFromEffect(allEffects[i]);
+      if (target) {
+        return target;
+      }
+    }
+    return null;
+  },
+  _tryGetMatteFromEffect: function (effect) {
+    if (!effect || typeof effect.getMatteElement !== 'function') {
+      return null;
+    }
+    return effect.getMatteElement();
+  },
+  exitLayer: function () {
+    if (this.data.tt >= 1) {
+      if (this._clipMatte) {
+        // clip-based matte handled in _beginLayerRender/_endLayerRender
+        this._clipMatte = null;
+        return;
+      }
+      if (!this.canvasContext.saveLayer || !this.canvasContext.restoreLayer) {
+        return;
+      }
+      //æ¢å¤å›¾å±‚
+      this.canvasContext.restoreLayer();
+      //å°†é€’å½’å›¾å±‚å’ŒmaskåŠ¨æ•ˆå›¾å±‚è¿›è¡ŒæŒ‡å®šæ··åˆ
+      this.canvasContext.globalCompositeOperation = operationsMap[this.data.tt];
+      //ä¿å­˜maskåŠ¨æ•ˆå±‚
+      this.canvasContext.saveLayer();
+      //å¯¹ä¹‹å‰çš„æ··åˆæ¨¡å¼è¿˜åŸæˆé»˜è®¤æ¨¡å¼
+      this.canvasContext.globalCompositeOperation = 'source-over';
+      // We draw the mask
+      const mask = this.comp.getElementById('tp' in this.data ? this.data.tp : this.data.ind - 1);
+      mask?.renderFrame(true);
+      //æ¢å¤maskåŠ¨æ•ˆå±‚ï¼Œå°†matteä¸å†…å®¹æŒ‰destination-inæ··åˆ
+      this.canvasContext.restoreLayer();
+      //æ¢å¤é€’å½’å›¾å±‚å‰ï¼Œå¿…é¡»å°†æ··åˆæ¨¡å¼é‡ç½®ä¸ºsource-overï¼Œ
+      //å¦åˆ™restoreLayerä¼šæŠŠdestination-inå¸¦å…¥ä¸»ç”»å¸ƒåˆæˆï¼Œå¯¼è‡´ç©ºç”»å¸ƒä¸Šdestination-inåæ— å†…å®¹
+      this.canvasContext.globalCompositeOperation = 'source-over';
+      this.canvasContext.restoreLayer();
+      this.canvasContext.globalCompositeOperation = 'source-over';
+    }
+  },
+  renderFrame: function (forceRender) {
+    if (this.hidden || this.data.hd) {
+      return;
+    }
+    if (this.data.td === 1 && !forceRender) {
+      return;
+    }
+    this.renderTransform && this.renderTransform();
+    this.renderRenderable && this.renderRenderable();
+    this.setBlendMode();
+    let forceRealStack = this.data.ty === 0;
+    //å¼€å§‹å¤„ç†maskæ•°æ®ï¼šåŒ…å«ä¸¤å±‚layeræ•°æ®ï¼Œéœ€è¦åˆ›å»ºä¸¤ä¸ªç¦»å±ç»˜åˆ¶ä¸Šä¸‹æ–‡
+    this.prepareLayer();
+    this.globalData.renderer.save(forceRealStack);
+    this.globalData.renderer.ctxTransform(this.finalTransform.mat.props);
+    this.globalData.renderer.ctxOpacity(this.finalTransform.mProp.o.v);
+    let state = this._computeLayerState();
+    this._beginLayerRender(state);
+    this.renderInnerContent && this.renderInnerContent();
+    this._endLayerRender(state);
+    this.globalData.renderer.restore(forceRealStack);
+    //å°†ä¸¤ä¸ªlayeræ•°æ®åˆ†åˆ«ç»˜åˆ¶åˆ°ä¸¤ä¸ªç¦»å±ç”»å¸ƒä¸Šï¼Œé€šè¿‡å°†ç¦»å±ç»˜åˆ¶æ•°æ®ç»“åˆæ··åˆæ¨¡å¼ç»˜åˆ¶åˆ°å½“å‰æ˜¾ç¤ºç”»å¸ƒä¸Šï¼Œå®ç°maskæ•ˆæœ
+    this.exitLayer();
+    this._resetShadowAndFilter();
+    if (this._isFirstFrame) {
+      this._isFirstFrame = false;
+    }
+  },
+  _computeLayerState: function () {
+    let hasPreContentEffects = this.renderableEffectsManager &&
+      this.renderableEffectsManager.preContentFilters &&
+      this.renderableEffectsManager.preContentFilters.length &&
+      this.canvasContext.saveLayer;
+    let hasPostEffects = this.renderableEffectsManager &&
+      this.renderableEffectsManager.postFilters &&
+      this.renderableEffectsManager.postFilters.length &&
+      this.canvasContext.saveLayer;
+    // æ•ˆæœå¯å£°æ˜ç»•è¿‡é®ç½©ï¼ˆå¦‚ Stroke åœ¨ Paint Style 1/2 ä¸‹ï¼Œæè¾¹å³å›¾å±‚å†…å®¹ï¼Œ
+    // å¯¹æ ‡ SVGStrokeEffect çš„ layerElement.removeAttribute('mask')ï¼‰
+    let bypassMasks = this.renderableEffectsManager &&
+      typeof this.renderableEffectsManager.bypassesMasks === 'function' &&
+      this.renderableEffectsManager.bypassesMasks();
+    let hasMaskSupport = this.maskManager.hasMasks && this.canvasContext.saveLayer && !bypassMasks;
+    let useClipMask = this.maskManager.hasMasks && !hasPreContentEffects &&
+      !hasPostEffects && !bypassMasks && typeof this.maskManager.isAllAddMode === 'function' &&
+      this.maskManager.isAllAddMode();
+    let needsOuterLayer = hasPreContentEffects || hasPostEffects || (hasMaskSupport && !useClipMask);
+    return {
+      hasPreContentEffects: hasPreContentEffects,
+      hasPostEffects: hasPostEffects,
+      hasMaskSupport: hasMaskSupport,
+      useClipMask: useClipMask,
+      needsOuterLayer: needsOuterLayer,
+    };
+  },
+  _beginLayerRender: function (state) {
+    if (state.needsOuterLayer) {
+      this.canvasContext.saveLayer();
+    }
+    // track-matte clipï¼šå¿…é¡»åœ¨ saveLayer ä¹‹ååº”ç”¨ï¼Œä½¿å…¶è½åœ¨å†…å®¹æ‰€åœ¨ç¼“å†²å±‚ä¸Šï¼›
+    // ArkTS çš„ saveLayer ä¸ç»§æ‰¿çˆ¶ç”»å¸ƒçš„ clipï¼Œæ•…æ­¤å¤„ï¼ˆç¼“å†²å±‚å†…ï¼‰é‡æ–°å»ºç«‹è£å‰ªã€‚
+    if (this._clipMatte) {
+      this._clipMatteApplied = true;
+      let renderer = this.globalData.renderer;
+      let ctxData = renderer.contextData;
+      // çˆ¶çº§ contextDataï¼ˆcomp å˜æ¢ï¼‰â€”â€”ä½äºå½“å‰æ ˆçš„ä¸‹ä¸€å±‚
+      let compProps = ctxData.saved[ctxData.cArrPos - 1];
+      this.canvasContext.save();
+      renderer.save(false);
+      // å°†å˜æ¢é‡ç½®ä¸º comp âˆ˜ matteï¼ˆä¸é®ç½©å±‚æ­£å¸¸æ¸²æŸ“æ—¶çš„å˜æ¢ç©ºé—´ä¸€è‡´ï¼‰
+      if (this._clipMatte.renderTransform) {
+        this._clipMatte.renderTransform();
+      }
+      let m = this.mHelper;
+      m.cloneFromProps(this._clipMatte.finalTransform.mat.props);
+      m.transform(
+        compProps[0], compProps[1], compProps[2], compProps[3],
+        compProps[4], compProps[5], compProps[6], compProps[7],
+        compProps[8], compProps[9], compProps[10], compProps[11],
+        compProps[12], compProps[13], compProps[14], compProps[15]
+      );
+      ctxData.cTr.cloneFromProps(m.props);
+      ctxData.cO = 1;
+      this._clipMatte.buildFillPath(this.canvasContext);
+      renderer.restore(false);
+    } else {
+      this._clipMatteApplied = false;
+    }
+    if (state.useClipMask) {
+      this.canvasContext.save();
+      this.maskManager.applyClipMask(this.canvasContext);
+    }
+    // è‹¥å­˜åœ¨éœ€è¦è£å‰ªçš„æ•ˆæœï¼ˆå¦‚ Drop Shadowï¼‰ï¼Œç”¨å†…å®¹ bbox è£å‰ªå›¾å±‚ç¼“å†²åŒºï¼Œ
+    // ä¸ SVG æ¸²æŸ“å™¨ filterSize=100% ä¸€è‡´â€”â€”é˜´å½±è¢«è£åˆ°æ–¹å½¢ bbox å†…ï¼Œ
+    // ä¸é€æ˜å†…å®¹é®æŒ¡ååªåœ¨åº•éƒ¨ä¸¤è§’ï¼ˆæ–¹å½¢ï¼‰é€å‡ºã€‚
+    // drawLayer è‡ªèº«ç”¨ renderer.save/restore+setTransform å¹³è¡¡çŠ¶æ€ï¼Œæ•…è¿™é‡Œ
+    // canvasContext.save/clip/restore ä¸ clearCanvas çš„ contextData ä¿æŒä¸€è‡´ã€‚
+    let clipRect = this.resolveContentClipRect();
+    if (clipRect) {
+      this.canvasContext.save();
+      this.canvasContext.beginPath();
+      this.canvasContext.rect(clipRect.x, clipRect.y, clipRect.w, clipRect.h);
+      this.canvasContext.clip();
+    }
+    state.clipRect = clipRect;
+    if (state.hasPreContentEffects) {
+      this.renderableEffectsManager.renderFramePreContent();
+    }
+  },
+  _endLayerRender: function (state) {
+    // å†…å®¹ç»˜åˆ¶åæ’¤é”€è£å‰ªä¸é˜´å½±çŠ¶æ€ï¼ˆclip ä»…èƒ½é€šè¿‡ restore ç§»é™¤ï¼‰
+    if (state.clipRect) {
+      this.canvasContext.restore();
+    }
+    this.canvasContext.filter = 'none';
+    //é‡ç½®é˜´å½±çŠ¶æ€ï¼Œé˜²æ­¢ restoreLayer åˆæˆåŠåç»­å›¾å±‚å¸¦ä¸Šé˜´å½±
+    this.canvasContext.shadowColor = 'rgba(0,0,0,0)';
+    this.canvasContext.shadowBlur = 0;
+    this.canvasContext.shadowOffsetX = 0;
+    this.canvasContext.shadowOffsetY = 0;
+    if (state.hasPostEffects) {
+      this.renderableEffectsManager.renderFramePostContent();
+    }
+    if (state.useClipMask) {
+      this.canvasContext.restore();
+    } else {
+      this.applyMaskAlpha(state.hasMaskSupport);
+    }
+    if (this._clipMatteApplied) {
+      this.canvasContext.restore();
+      this._clipMatteApplied = false;
+    }
+    if (state.needsOuterLayer && this.canvasContext.restoreLayer) {
+      this.canvasContext.restoreLayer();
+    }
+  },
+  _resetShadowAndFilter: function () {
+    //æ¢å¤é«˜æ–¯æ¨¡ç³Šçš„é»˜è®¤å€¼ï¼Œé˜²æ­¢éé«˜æ–¯æ¨¡ç³Šå›¾å±‚ä¹Ÿé«˜æ–¯æ¨¡ç³Š
+    this.canvasContext.filter = 'blur(0px)';
+    //å…œåº•é‡ç½®é˜´å½±çŠ¶æ€ï¼Œé˜²æ­¢è·¨å›¾å±‚æ³„æ¼
+    this.canvasContext.shadowColor = 'rgba(0,0,0,0)';
+    this.canvasContext.shadowBlur = 0;
+    this.canvasContext.shadowOffsetX = 0;
+    this.canvasContext.shadowOffsetY = 0;
+  },
+  applyMaskAlpha: function (hasMaskSupport) {
+    if (!hasMaskSupport) {
+      return;
+    }
+    this.canvasContext.globalCompositeOperation = 'destination-in';
+    this.canvasContext.saveLayer();
+    this.canvasContext.globalCompositeOperation = 'source-over';
+    this.maskManager.renderMaskAlpha();
+    this.canvasContext.restoreLayer();
+    this.canvasContext.globalCompositeOperation = 'source-over';
+  },
+  // è‹¥ä»»ä¸€æ•ˆæœå£°æ˜ clipToContentï¼ˆå¦‚ Drop Shadowï¼‰ï¼Œä¸”æœ¬å…ƒç´ èƒ½æä¾›å†…å®¹ bboxï¼Œ
+  // è¿”å› {x,y,w,h}ï¼ˆå›¾å±‚æœ¬åœ°ç©ºé—´ï¼‰ï¼Œä¾› saveLayer è£å‰ªï¼›å¦åˆ™è¿”å› nullã€‚
+  resolveContentClipRect: function () {
+    let mgr = this.renderableEffectsManager;
+    if (!mgr) {
+      return null;
+    }
+    let filters = [].concat(mgr.preContentFilters || [], mgr.postFilters || [], mgr.filters || []);
+    let wantsClip = false;
+    let i;
+    for (i = 0; i < filters.length; i += 1) {
+      if (filters[i] && filters[i].clipToContent) {
+        wantsClip = true;
+        break;
+      }
+    }
+    if (!wantsClip) {
+      return null;
+    }
+    if (typeof this.getContentClipRect === 'function') {
+      return this.getContentClipRect();
+    }
+    return null;
+  },
+  changeColor: function (color, endColor, index) {
+    this._isFirstFrame = true;
+    this.renderShapeColor && this.renderShapeColor(color, endColor, index);
+  },
+  destroy: function () {
+    this.canvasContext = null;
+    this.data = null;
+    this.globalData = null;
+    this.maskManager.destroy();
+  },
+  mHelper: new Matrix(),
+};
+CVBaseElement.prototype.hide = CVBaseElement.prototype.hideElement;
+CVBaseElement.prototype.show = CVBaseElement.prototype.showElement;
+
+export default CVBaseElement;
+ÔrE•§version¨mappings¥names§sources®sourcesContentÜ_‘”    ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”  	 ‘”  
+ ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”    ‘”  ! ‘”  " ‘”  # ‘”  $ ‘”  % ‘”  & ‘”  ' ‘”  ( ‘”  ) ‘”  * ‘”  + ‘”  , ‘”  - ‘”  . ‘”  / ‘”  0 ‘”  1 ‘”  2 ‘”  3 ‘”  4 ‘”  5 ‘”  6 ‘”  7 ‘”  8 ‘”  9 ‘”  : ‘”  ; ‘”  < ‘”  = ‘”  > ‘”  ? ‘”  Ì@ ‘”  ÌA ‘”  ÌB ‘”  ÌC ‘”  ÌD ‘”  ÌE ‘”  ÌF ‘”  ÌG ‘”  ÌH ‘”  ÌI ‘”  ÌJ ‘”  ÌK ‘”  ÌL ‘”  ÌM ‘”  ÌN ‘”  ÌO ‘”  ÌP ‘”  ÌQ ‘”  ÌR ‘”  ÌS ‘”  ÌT ‘”  ÌU ‘”  ÌV ‘”  ÌW ‘”  ÌX ‘”  ÌY ‘”  ÌZ ‘”  Ì[ ‘”  Ì\ ‘”  Ì] ‘”  Ì^ ‘”  Ì_ ‘”  Ì` ‘”  Ìa ‘”  Ìb ‘”  Ìc ‘”  Ìd ‘”  Ìe ‘”  Ìf ‘”  Ìg ‘”  Ìh ‘”  Ìi ‘”  Ìj ‘”  Ìk ‘”  Ìl ‘”  Ìm ‘”  Ìn ‘”  Ìo ‘”  Ìp ‘”  Ìq ‘”  Ìr ‘”  Ìs ‘”  Ìt ‘”  Ìu ‘”  Ìv ‘”  Ìw ‘”  Ìx ‘”  Ìy ‘”  Ìz ‘”  Ì{ ‘”  Ì| ‘”  Ì} ‘”  Ì~ ‘”  Ì ‘”  Ì€ ‘”  Ì ‘”  Ì‚ ‘”  Ìƒ ‘”  Ì„ ‘”  Ì… ‘”  Ì† ‘”  Ì‡ ‘”  Ìˆ ‘”  Ì‰ ‘”  ÌŠ ‘”  Ì‹ ‘”  ÌŒ ‘”  Ì ‘”  Ì ‘”  Ì ‘”  Ì ‘”  Ì‘ ‘”  Ì’ ‘”  Ì“ ‘”  Ì” ‘”  Ì• ‘”  Ì– ‘”  Ì— ‘”  Ì˜ ‘”  Ì™ ‘”  Ìš ‘”  Ì› ‘”  Ìœ ‘”  Ì ‘”  Ì ‘”  ÌŸ ‘”  Ì  ‘”  Ì¡ ‘”  Ì¢ ‘”  Ì£ ‘”  Ì¤ ‘”  Ì¥ ‘”  Ì¦ ‘”  Ì§ ‘”  Ì¨ ‘”  Ì© ‘”  Ìª ‘”  Ì« ‘”  Ì¬ ‘”  Ì­ ‘”  Ì® ‘”  Ì¯ ‘”  Ì° ‘”  Ì± ‘”  Ì² ‘”  Ì³ ‘”  Ì´ ‘”  Ìµ ‘”  Ì¶ ‘”  Ì· ‘”  Ì¸ ‘”  Ì¹ ‘”  Ìº ‘”  Ì» ‘”  Ì¼ ‘”  Ì½ ‘”  Ì¾ ‘”  Ì¿ ‘”  ÌÀ ‘”  ÌÁ ‘”  ÌÂ ‘”  ÌÃ ‘”  ÌÄ ‘”  ÌÅ ‘”  ÌÆ ‘”  ÌÇ ‘”  ÌÈ ‘”  ÌÉ ‘”  ÌÊ ‘”  ÌË ‘”  ÌÌ ‘”  ÌÍ ‘”  ÌÎ ‘”  ÌÏ ‘”  ÌĞ ‘”  ÌÑ ‘”  ÌÒ ‘”  ÌÓ ‘”  ÌÔ ‘”  ÌÕ ‘”  ÌÖ ‘”  Ì× ‘”  ÌØ ‘”  ÌÙ ‘”  ÌÚ ‘”  ÌÛ ‘”  ÌÜ ‘”  Ìİ ‘”  ÌŞ ‘”  Ìß ‘”  Ìà ‘”  Ìá ‘”  Ìâ ‘”  Ìã ‘”  Ìä ‘”  Ìå ‘”  Ìæ ‘”  Ìç ‘”  Ìè ‘”  Ìé ‘”  Ìê ‘”  Ìë ‘”  Ìì ‘”  Ìí ‘”  Ìî ‘”  Ìï ‘”  Ìğ ‘”  Ìñ ‘”  Ìò ‘”  Ìó ‘”  Ìô ‘”  Ìõ ‘”  Ìö ‘”  Ì÷ ‘”  Ìø ‘”  Ìù ‘”  Ìú ‘”  Ìû ‘”  Ìü ‘”  Ìı ‘”  Ìş ‘”  Ìÿ ‘”  Í  ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í	 ‘”  Í
+ ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í  ‘”  Í! ‘”  Í" ‘”  Í# ‘”  Í$ ‘”  Í% ‘”  Í& ‘”  Í' ‘”  Í( ‘”  Í) ‘”  Í* ‘”  Í+ ‘”  Í, ‘”  Í- ‘”  Í. ‘”  Í/ ‘”  Í0 ‘”  Í1 ‘”  Í2 ‘”  Í3 ‘”  Í4 ‘”  Í5 ‘”  Í6 ‘”  Í7 ‘”  Í8 ‘”  Í9 ‘”  Í: ‘”  Í; ‘”  Í< ‘”  Í= ‘”  Í> ‘”  Í? ‘”  Í@ ‘”  ÍA ‘”  ÍB ‘”  ÍC ‘”  ÍD ‘”  ÍE ‘”  ÍF ‘”  ÍG ‘”  ÍH ‘”  ÍI ‘”  ÍJ ‘”  ÍK ‘”  ÍL ‘”  ÍM ‘”  ÍN ‘”  ÍO ‘”  ÍP ‘”  ÍQ ‘”  ÍR ‘”  ÍS ‘”  ÍT ‘”  ÍU ‘”  ÍV ‘”  ÍW ‘”  ÍX ‘”  ÍY ‘”  ÍZ ‘”  Í[ ‘”  Í\ ‘”  Í] ‘Ù¨C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\elements\canvasElements\CVBaseElement.js‘Ú6×import assetManager from '../../utils/helpers/assetManager';
+import getBlendMode from '../../utils/helpers/blendModes';
+import Matrix from '../../3rd_party/transformation-matrix';
+import CVEffects from './CVEffects';
+import CVMaskElement from './CVMaskElement';
+
+function CVBaseElement() {
+}
+
+let operationsMap = {
+  1: 'destination-in',
+  2: 'destination-out',
+  3: 'destination-in',
+  4: 'destination-out',
+};
+
+CVBaseElement.prototype = {
+  createElements: function () {},
+  initRendererElement: function () {},
+  createContainerElements: function () {
+    // If the layer is masked we will use two buffers to store each different states of the drawing
+    // This solution is not ideal for several reason. But unfortunately, because of the recursive
+    // nature of the render tree, it's the only simple way to make sure one inner mask doesn't override an outer mask.
+    // TODO: try to reduce the size of these buffers to the size of the composition containing the layer
+    // It might be challenging because the layer most likely is transformed in some way
+    this.canvasContext = this.globalData.canvasContext;
+    this.transformCanvas = this.globalData.transformCanvas;
+    this.renderableEffectsManager = new CVEffects(this);
+  },
+  createContent: function () {},
+  setBlendMode: function () {
+    let globalData = this.globalData;
+    if (globalData.blendMode !== this.data.bm) {
+      globalData.blendMode = this.data.bm;
+      let blendModeValue = getBlendMode(this.data.bm);
+      globalData.canvasContext.globalCompositeOperation = blendModeValue;
+    }
+  },
+  createRenderableComponents: function () {
+    this.maskManager = new CVMaskElement(this.data, this);
+  },
+  hideElement: function () {
+    if (!this.hidden && (!this.isInRange || this.isTransparent)) {
+      this.hidden = true;
+    }
+  },
+  showElement: function () {
+    if (this.isInRange && !this.isTransparent) {
+      this.hidden = false;
+      this._isFirstFrame = true;
+      this.maskManager._isFirstFrame = true;
+    }
+  },
+  clearCanvas: function (canvasContext) {
+    canvasContext.clearRect(
+      this.transformCanvas.tx,
+      this.transformCanvas.ty,
+      this.transformCanvas.w * this.transformCanvas.sx,
+      this.transformCanvas.h * this.transformCanvas.sy
+    );
+  },
+  prepareLayer: function () {
+    if (this.data.tt >= 1) {
+      this._prepareTrackMatte();
+    } else {
+      this._prepareSetMatte();
+    }
+  },
+  // track matte(tt>=1)ï¼šä¼˜å…ˆç”¨ clip æ–¹å¼ï¼ˆåœ¨ _beginLayerRender çš„ saveLayer ä¹‹åè£å‰ªï¼‰ï¼Œ
+  // ä¸æ”¯æŒ clip æ—¶å›é€€åˆ° saveLayer åŒç¼“å†² + destination-in åˆæˆã€‚
+  _prepareTrackMatte: function () {
+    let ctx = this.canvasContext;
+    let tt = this.data.tt;
+    let mask = this.comp.getElementById('tp' in this.data ? this.data.tp : this.data.ind - 1);
+    if (mask && typeof mask.buildFillPath === 'function' && (tt === 1 || tt === 3) && ctx.save && ctx.clip) {
+      // clip-based matte applied in _beginLayerRender (after saveLayer, on the content surface)
+      this._clipMatte = mask;
+      return;
+    }
+    this._clipMatte = null;
+    if (!ctx.saveLayer) {
+      return;
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.saveLayer();
+    //ä¿å­˜é€’å½’å›¾å±‚
+    ctx.saveLayer();
+    //å¯¹ä¹‹å‰çš„æ··åˆæ¨¡å¼è¿˜åŸæˆé»˜è®¤æ¨¡å¼
+    ctx.globalCompositeOperation = 'source-over';
+  },
+  // Set Matte æ•ˆæœ(ty=28)ç”± CVMatte3Effect æ³¨å†Œå¤„ç†ï¼šæŸ¥è¯¢æœ¬å›¾å±‚æ•ˆæœä¸­çš„ getMatteElementï¼Œ
+  // å–ç›®æ ‡å›¾å±‚å¡«å……å½¢çŠ¶ä½œä¸º clipï¼ˆä¸ tt é®ç½©èµ°åŒä¸€ _beginLayerRender clip è·¯å¾„ï¼‰ã€‚
+  _prepareSetMatte: function () {
+    let smMask = this._findSetMatteMask();
+    let smCtx = this.canvasContext;
+    if (smMask && typeof smMask.buildFillPath === 'function' && smCtx.save && smCtx.clip) {
+      this._clipMatte = smMask;
+    } else {
+      this._clipMatte = null;
+    }
+  },
+  // éå†æœ¬å›¾å±‚æ‰€æœ‰æ•ˆæœï¼Œæ‰¾åˆ°ç¬¬ä¸€ä¸ªèƒ½æä¾› getMatteElement çš„æ•ˆæœå¹¶è¿”å›å…¶ç›®æ ‡å›¾å±‚ã€‚
+  _findSetMatteMask: function () {
+    let em = this.renderableEffectsManager;
+    if (!em) {
+      return null;
+    }
+    let allEffects = [].concat(em.preContentFilters || [], em.postFilters || [], em.filters || []);
+    let i;
+    let eLen = allEffects.length;
+    for (i = 0; i < eLen; i += 1) {
+      let target = this._tryGetMatteFromEffect(allEffects[i]);
+      if (target) {
+        return target;
+      }
+    }
+    return null;
+  },
+  _tryGetMatteFromEffect: function (effect) {
+    if (!effect || typeof effect.getMatteElement !== 'function') {
+      return null;
+    }
+    return effect.getMatteElement();
+  },
+  exitLayer: function () {
+    if (this.data.tt >= 1) {
+      if (this._clipMatte) {
+        // clip-based matte handled in _beginLayerRender/_endLayerRender
+        this._clipMatte = null;
+        return;
+      }
+      if (!this.canvasContext.saveLayer || !this.canvasContext.restoreLayer) {
+        return;
+      }
+      //æ¢å¤å›¾å±‚
+      this.canvasContext.restoreLayer();
+      //å°†é€’å½’å›¾å±‚å’ŒmaskåŠ¨æ•ˆå›¾å±‚è¿›è¡ŒæŒ‡å®šæ··åˆ
+      this.canvasContext.globalCompositeOperation = operationsMap[this.data.tt];
+      //ä¿å­˜maskåŠ¨æ•ˆå±‚
+      this.canvasContext.saveLayer();
+      //å¯¹ä¹‹å‰çš„æ··åˆæ¨¡å¼è¿˜åŸæˆé»˜è®¤æ¨¡å¼
+      this.canvasContext.globalCompositeOperation = 'source-over';
+      // We draw the mask
+      const mask = this.comp.getElementById('tp' in this.data ? this.data.tp : this.data.ind - 1);
+      mask?.renderFrame(true);
+      //æ¢å¤maskåŠ¨æ•ˆå±‚ï¼Œå°†matteä¸å†…å®¹æŒ‰destination-inæ··åˆ
+      this.canvasContext.restoreLayer();
+      //æ¢å¤é€’å½’å›¾å±‚å‰ï¼Œå¿…é¡»å°†æ··åˆæ¨¡å¼é‡ç½®ä¸ºsource-overï¼Œ
+      //å¦åˆ™restoreLayerä¼šæŠŠdestination-inå¸¦å…¥ä¸»ç”»å¸ƒåˆæˆï¼Œå¯¼è‡´ç©ºç”»å¸ƒä¸Šdestination-inåæ— å†…å®¹
+      this.canvasContext.globalCompositeOperation = 'source-over';
+      this.canvasContext.restoreLayer();
+      this.canvasContext.globalCompositeOperation = 'source-over';
+    }
+  },
+  renderFrame: function (forceRender) {
+    if (this.hidden || this.data.hd) {
+      return;
+    }
+    if (this.data.td === 1 && !forceRender) {
+      return;
+    }
+    this.renderTransform && this.renderTransform();
+    this.renderRenderable && this.renderRenderable();
+    this.setBlendMode();
+    let forceRealStack = this.data.ty === 0;
+    //å¼€å§‹å¤„ç†maskæ•°æ®ï¼šåŒ…å«ä¸¤å±‚layeræ•°æ®ï¼Œéœ€è¦åˆ›å»ºä¸¤ä¸ªç¦»å±ç»˜åˆ¶ä¸Šä¸‹æ–‡
+    this.prepareLayer();
+    this.globalData.renderer.save(forceRealStack);
+    this.globalData.renderer.ctxTransform(this.finalTransform.mat.props);
+    this.globalData.renderer.ctxOpacity(this.finalTransform.mProp.o.v);
+    let state = this._computeLayerState();
+    this._beginLayerRender(state);
+    this.renderInnerContent && this.renderInnerContent();
+    this._endLayerRender(state);
+    this.globalData.renderer.restore(forceRealStack);
+    //å°†ä¸¤ä¸ªlayeræ•°æ®åˆ†åˆ«ç»˜åˆ¶åˆ°ä¸¤ä¸ªç¦»å±ç”»å¸ƒä¸Šï¼Œé€šè¿‡å°†ç¦»å±ç»˜åˆ¶æ•°æ®ç»“åˆæ··åˆæ¨¡å¼ç»˜åˆ¶åˆ°å½“å‰æ˜¾ç¤ºç”»å¸ƒä¸Šï¼Œå®ç°maskæ•ˆæœ
+    this.exitLayer();
+    this._resetShadowAndFilter();
+    if (this._isFirstFrame) {
+      this._isFirstFrame = false;
+    }
+  },
+  _computeLayerState: function () {
+    let hasPreContentEffects = this.renderableEffectsManager &&
+      this.renderableEffectsManager.preContentFilters &&
+      this.renderableEffectsManager.preContentFilters.length &&
+      this.canvasContext.saveLayer;
+    let hasPostEffects = this.renderableEffectsManager &&
+      this.renderableEffectsManager.postFilters &&
+      this.renderableEffectsManager.postFilters.length &&
+      this.canvasContext.saveLayer;
+    // æ•ˆæœå¯å£°æ˜ç»•è¿‡é®ç½©ï¼ˆå¦‚ Stroke åœ¨ Paint Style 1/2 ä¸‹ï¼Œæè¾¹å³å›¾å±‚å†…å®¹ï¼Œ
+    // å¯¹æ ‡ SVGStrokeEffect çš„ layerElement.removeAttribute('mask')ï¼‰
+    let bypassMasks = this.renderableEffectsManager &&
+      typeof this.renderableEffectsManager.bypassesMasks === 'function' &&
+      this.renderableEffectsManager.bypassesMasks();
+    let hasMaskSupport = this.maskManager.hasMasks && this.canvasContext.saveLayer && !bypassMasks;
+    let useClipMask = this.maskManager.hasMasks && !hasPreContentEffects &&
+      !hasPostEffects && !bypassMasks && typeof this.maskManager.isAllAddMode === 'function' &&
+      this.maskManager.isAllAddMode();
+    let needsOuterLayer = hasPreContentEffects || hasPostEffects || (hasMaskSupport && !useClipMask);
+    return {
+      hasPreContentEffects: hasPreContentEffects,
+      hasPostEffects: hasPostEffects,
+      hasMaskSupport: hasMaskSupport,
+      useClipMask: useClipMask,
+      needsOuterLayer: needsOuterLayer,
+    };
+  },
+  _beginLayerRender: function (state) {
+    if (state.needsOuterLayer) {
+      this.canvasContext.saveLayer();
+    }
+    // track-matte clipï¼šå¿…é¡»åœ¨ saveLayer ä¹‹ååº”ç”¨ï¼Œä½¿å…¶è½åœ¨å†…å®¹æ‰€åœ¨ç¼“å†²å±‚ä¸Šï¼›
+    // ArkTS çš„ saveLayer ä¸ç»§æ‰¿çˆ¶ç”»å¸ƒçš„ clipï¼Œæ•…æ­¤å¤„ï¼ˆç¼“å†²å±‚å†…ï¼‰é‡æ–°å»ºç«‹è£å‰ªã€‚
+    if (this._clipMatte) {
+      this._clipMatteApplied = true;
+      let renderer = this.globalData.renderer;
+      let ctxData = renderer.contextData;
+      // çˆ¶çº§ contextDataï¼ˆcomp å˜æ¢ï¼‰â€”â€”ä½äºå½“å‰æ ˆçš„ä¸‹ä¸€å±‚
+      let compProps = ctxData.saved[ctxData.cArrPos - 1];
+      this.canvasContext.save();
+      renderer.save(false);
+      // å°†å˜æ¢é‡ç½®ä¸º comp âˆ˜ matteï¼ˆä¸é®ç½©å±‚æ­£å¸¸æ¸²æŸ“æ—¶çš„å˜æ¢ç©ºé—´ä¸€è‡´ï¼‰
+      if (this._clipMatte.renderTransform) {
+        this._clipMatte.renderTransform();
+      }
+      let m = this.mHelper;
+      m.cloneFromProps(this._clipMatte.finalTransform.mat.props);
+      m.transform(
+        compProps[0], compProps[1], compProps[2], compProps[3],
+        compProps[4], compProps[5], compProps[6], compProps[7],
+        compProps[8], compProps[9], compProps[10], compProps[11],
+        compProps[12], compProps[13], compProps[14], compProps[15]
+      );
+      ctxData.cTr.cloneFromProps(m.props);
+      ctxData.cO = 1;
+      this._clipMatte.buildFillPath(this.canvasContext);
+      renderer.restore(false);
+    } else {
+      this._clipMatteApplied = false;
+    }
+    if (state.useClipMask) {
+      this.canvasContext.save();
+      this.maskManager.applyClipMask(this.canvasContext);
+    }
+    // è‹¥å­˜åœ¨éœ€è¦è£å‰ªçš„æ•ˆæœï¼ˆå¦‚ Drop Shadowï¼‰ï¼Œç”¨å†…å®¹ bbox è£å‰ªå›¾å±‚ç¼“å†²åŒºï¼Œ
+    // ä¸ SVG æ¸²æŸ“å™¨ filterSize=100% ä¸€è‡´â€”â€”é˜´å½±è¢«è£åˆ°æ–¹å½¢ bbox å†…ï¼Œ
+    // ä¸é€æ˜å†…å®¹é®æŒ¡ååªåœ¨åº•éƒ¨ä¸¤è§’ï¼ˆæ–¹å½¢ï¼‰é€å‡ºã€‚
+    // drawLayer è‡ªèº«ç”¨ renderer.save/restore+setTransform å¹³è¡¡çŠ¶æ€ï¼Œæ•…è¿™é‡Œ
+    // canvasContext.save/clip/restore ä¸ clearCanvas çš„ contextData ä¿æŒä¸€è‡´ã€‚
+    let clipRect = this.resolveContentClipRect();
+    if (clipRect) {
+      this.canvasContext.save();
+      this.canvasContext.beginPath();
+      this.canvasContext.rect(clipRect.x, clipRect.y, clipRect.w, clipRect.h);
+      this.canvasContext.clip();
+    }
+    state.clipRect = clipRect;
+    if (state.hasPreContentEffects) {
+      this.renderableEffectsManager.renderFramePreContent();
+    }
+  },
+  _endLayerRender: function (state) {
+    // å†…å®¹ç»˜åˆ¶åæ’¤é”€è£å‰ªä¸é˜´å½±çŠ¶æ€ï¼ˆclip ä»…èƒ½é€šè¿‡ restore ç§»é™¤ï¼‰
+    if (state.clipRect) {
+      this.canvasContext.restore();
+    }
+    this.canvasContext.filter = 'none';
+    //é‡ç½®é˜´å½±çŠ¶æ€ï¼Œé˜²æ­¢ restoreLayer åˆæˆåŠåç»­å›¾å±‚å¸¦ä¸Šé˜´å½±
+    this.canvasContext.shadowColor = 'rgba(0,0,0,0)';
+    this.canvasContext.shadowBlur = 0;
+    this.canvasContext.shadowOffsetX = 0;
+    this.canvasContext.shadowOffsetY = 0;
+    if (state.hasPostEffects) {
+      this.renderableEffectsManager.renderFramePostContent();
+    }
+    if (state.useClipMask) {
+      this.canvasContext.restore();
+    } else {
+      this.applyMaskAlpha(state.hasMaskSupport);
+    }
+    if (this._clipMatteApplied) {
+      this.canvasContext.restore();
+      this._clipMatteApplied = false;
+    }
+    if (state.needsOuterLayer && this.canvasContext.restoreLayer) {
+      this.canvasContext.restoreLayer();
+    }
+  },
+  _resetShadowAndFilter: function () {
+    //æ¢å¤é«˜æ–¯æ¨¡ç³Šçš„é»˜è®¤å€¼ï¼Œé˜²æ­¢éé«˜æ–¯æ¨¡ç³Šå›¾å±‚ä¹Ÿé«˜æ–¯æ¨¡ç³Š
+    this.canvasContext.filter = 'blur(0px)';
+    //å…œåº•é‡ç½®é˜´å½±çŠ¶æ€ï¼Œé˜²æ­¢è·¨å›¾å±‚æ³„æ¼
+    this.canvasContext.shadowColor = 'rgba(0,0,0,0)';
+    this.canvasContext.shadowBlur = 0;
+    this.canvasContext.shadowOffsetX = 0;
+    this.canvasContext.shadowOffsetY = 0;
+  },
+  applyMaskAlpha: function (hasMaskSupport) {
+    if (!hasMaskSupport) {
+      return;
+    }
+    this.canvasContext.globalCompositeOperation = 'destination-in';
+    this.canvasContext.saveLayer();
+    this.canvasContext.globalCompositeOperation = 'source-over';
+    this.maskManager.renderMaskAlpha();
+    this.canvasContext.restoreLayer();
+    this.canvasContext.globalCompositeOperation = 'source-over';
+  },
+  // è‹¥ä»»ä¸€æ•ˆæœå£°æ˜ clipToContentï¼ˆå¦‚ Drop Shadowï¼‰ï¼Œä¸”æœ¬å…ƒç´ èƒ½æä¾›å†…å®¹ bboxï¼Œ
+  // è¿”å› {x,y,w,h}ï¼ˆå›¾å±‚æœ¬åœ°ç©ºé—´ï¼‰ï¼Œä¾› saveLayer è£å‰ªï¼›å¦åˆ™è¿”å› nullã€‚
+  resolveContentClipRect: function () {
+    let mgr = this.renderableEffectsManager;
+    if (!mgr) {
+      return null;
+    }
+    let filters = [].concat(mgr.preContentFilters || [], mgr.postFilters || [], mgr.filters || []);
+    let wantsClip = false;
+    let i;
+    for (i = 0; i < filters.length; i += 1) {
+      if (filters[i] && filters[i].clipToContent) {
+        wantsClip = true;
+        break;
+      }
+    }
+    if (!wantsClip) {
+      return null;
+    }
+    if (typeof this.getContentClipRect === 'function') {
+      return this.getContentClipRect();
+    }
+    return null;
+  },
+  changeColor: function (color, endColor, index) {
+    this._isFirstFrame = true;
+    this.renderShapeColor && this.renderShapeColor(color, endColor, index);
+  },
+  destroy: function () {
+    this.canvasContext = null;
+    this.data = null;
+    this.globalData = null;
+    this.maskManager.destroy();
+  },
+  mHelper: new Matrix(),
+};
+CVBaseElement.prototype.hide = CVBaseElement.prototype.hideElement;
+CVBaseElement.prototype.show = CVBaseElement.prototype.showElement;
+
+export default CVBaseElement;
+ÔrF•Ù%../../3rd_party/transformation-matrix«./CVEffects¾../../utils/helpers/blendModes¯./CVMaskElementÙ ../../utils/helpers/assetManagerÔrG—ªassertions¨external¢id¤meta±moduleSideEffectsªresolvedByµsyntheticNamedExportsAÂÙ¢C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\3rd_party\transformation-matrix.jsAÃªoh-resolveÂGAÂÙ¤C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\elements\canvasElements\CVEffects.jsAÃªoh-resolveÂGAÂÙ›C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\helpers\blendModes.jsAÃªoh-resolveÂGAÂÙ¨C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\elements\canvasElements\CVMaskElement.jsAÃªoh-resolveÂGAÂÙC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\helpers\assetManager.jsAÃªoh-resolveÂ‘ÔrH’§missing¦pluginÃ¦genAbcÂÔ  ÔrI”²dynamicImportCache¹exportAllDeclarationCache»exportNamedDeclarationCache«importCache•ÔrJ•¤type¥start£endªspecifiers¦source±ImportDeclaration <‘ÔrK”¤type¥start£end¥local¶ImportDefaultSpecifierÔrL”¤type¥start£end¤nameªIdentifier¬assetManagerÔrM•¤type¥start£end¥value£raw§Literal;Ù ../../utils/helpers/assetManagerÙ"'../../utils/helpers/assetManager'J±ImportDeclaration=Ìw‘K¶ImportDefaultSpecifierÌDÌPLªIdentifierÌDÌP¬getBlendModeM§LiteralÌVÌv¾../../utils/helpers/blendModesÙ '../../utils/helpers/blendModes'J±ImportDeclarationÌxÌ³‘K¶ImportDefaultSpecifierÌÌ…LªIdentifierÌÌ…¦MatrixM§LiteralÌ‹Ì²Ù%../../3rd_party/transformation-matrixÙ''../../3rd_party/transformation-matrix'J±ImportDeclarationÌ´ÌØ‘K¶ImportDefaultSpecifierÌ»ÌÄLªIdentifierÌ»ÌÄ©CVEffectsM§LiteralÌÊÌ×«./CVEffects­'./CVEffects'J±ImportDeclarationÌÙÍ‘K¶ImportDefaultSpecifierÌàÌíLªIdentifierÌàÌí­CVMaskElementM§LiteralÌóÍ¯./CVMaskElement±'./CVMaskElement'

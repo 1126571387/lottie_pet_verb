@@ -1,0 +1,395 @@
+Ôr@Ÿªassertions¤code´customTransformCache¬dependencies¢id¤meta±moduleSideEffects¬originalCode±originalSourcemap«resolvedIds®sourcemapChainµsyntheticNamedExportsµtransformDependencies®transformFiles¨cacheAstÔrAÚ‡import {
+  extendPrototype,
+} from '../../../utils/functionExtensions';
+import CVBasePixelEffect from './CVBasePixelEffect';
+
+// ProLevels æ•ˆæœï¼ˆty:24ï¼‰ï¼šæŒ‰é€šé“è¿›è¡Œè‰²é˜¶è°ƒæ•´ï¼ˆinput black/whiteã€gammaã€output black/whiteï¼‰ã€‚
+// å…ˆå¯¹å„é€šé“(R/G/B/A)å•ç‹¬æŸ¥è¡¨ï¼Œå†å¯¹ RGB å¤åˆé€šé“æŸ¥è¡¨ã€‚å¯¹æ ‡ SVG ç‰ˆ feComponentTransfer(table)ï¼Œ
+// ç”¨ 256 é¡¹ LUT ä»£æ›¿é€åƒç´ è®¡ç®—ã€‚ä»…å¯¹éé»˜è®¤å‚æ•°çš„é€šé“ç”Ÿæˆ LUTï¼ˆä¸ SVG ä»…åˆ›å»ºå¯¹åº” feFunc ä¸€è‡´ï¼‰ã€‚
+function CVProLevelsEffect(filterManager, elem) {
+  CVBasePixelEffect.call(this, filterManager, elem);
+}
+
+extendPrototype([CVBasePixelEffect], CVProLevelsEffect);
+
+// å‚æ•°ç´¢å¼•ï¼ˆä¸ SVG SVGProLevelsFilter å®Œå…¨ä¸€è‡´ï¼‰ï¼š
+// RGB å¤åˆ: [3]inBlack [4]inWhite [5]gamma [6]outBlack [7]outWhite
+// Red: [10-14]  Green: [17-21]  Blue: [24-28]  Alpha: [31-35]
+CVProLevelsEffect.prototype.applyAfterContent = function () {
+  let e = this.filterManager.effectElements;
+  if (!e) {
+    return;
+  }
+  let luts = buildProLevelsLUTs(e);
+  if (!luts) {
+    return;
+  }
+  let paramSig = buildProLevelsSig(e, luts);
+  // æœ‰ alpha è°ƒæ•´æ—¶ä¸è·³è¿‡é€æ˜åƒç´ ï¼ˆalpha å¯èƒ½å˜åŒ–ï¼‰ï¼Œå¦åˆ™è·³è¿‡é€æ˜åƒç´ ä»¥æé€Ÿ
+  let skipTransparent = !luts.a;
+  this._applyPerPixel(paramSig, function (data) {
+    applyProLevelsPixels(data, luts, skipTransparent);
+  });
+};
+
+// åˆ¤æ–­æŸé€šé“æ˜¯å¦éé»˜è®¤ï¼ˆä»»ä¸€å‚æ•°åŠ¨ç”»æˆ–åç¦»é»˜è®¤å€¼ inBlack=0,inWhite=1,gamma=1,outBlack=0,outWhite=1ï¼‰ã€‚
+// ä¸ SVG SVGProLevelsFilter ä¸­åˆ›å»º feFunc çš„æ¡ä»¶ä¸€è‡´ã€‚
+function channelNonDefault(e, base) {
+  return e[base].p.k || e[base].p.v !== 0 ||
+    e[base + 1].p.k || e[base + 1].p.v !== 1 ||
+    e[base + 2].p.k || e[base + 2].p.v !== 1 ||
+    e[base + 3].p.k || e[base + 3].p.v !== 0 ||
+    e[base + 4].p.k || e[base + 4].p.v !== 1;
+}
+
+// ä¸ºæ‰€æœ‰éé»˜è®¤é€šé“æ„å»º LUT å¹¶è¿”å›é›†åˆï¼›å…¨éƒ¨é»˜è®¤æ—¶è¿”å› nullã€‚
+function buildProLevelsLUTs(e) {
+  let hasRGB = channelNonDefault(e, 3);
+  let hasR = channelNonDefault(e, 10);
+  let hasG = channelNonDefault(e, 17);
+  let hasB = channelNonDefault(e, 24);
+  let hasA = channelNonDefault(e, 31);
+  if (!hasRGB && !hasR && !hasG && !hasB && !hasA) {
+    return null;
+  }
+  return {
+    rgb: hasRGB ? buildLUT(e[3].p.v, e[4].p.v, e[5].p.v, e[6].p.v, e[7].p.v) : null,
+    r: hasR ? buildLUT(e[10].p.v, e[11].p.v, e[12].p.v, e[13].p.v, e[14].p.v) : null,
+    g: hasG ? buildLUT(e[17].p.v, e[18].p.v, e[19].p.v, e[20].p.v, e[21].p.v) : null,
+    b: hasB ? buildLUT(e[24].p.v, e[25].p.v, e[26].p.v, e[27].p.v, e[28].p.v) : null,
+    a: hasA ? buildLUT(e[31].p.v, e[32].p.v, e[33].p.v, e[34].p.v, e[35].p.v) : null,
+  };
+}
+
+// æ„å»ºæ•ˆæœå‚æ•°ç­¾åå­—ç¬¦ä¸²ï¼Œä¾› _applyPerPixel ç¼“å­˜å¤ç”¨åˆ¤æ–­
+function buildProLevelsSig(e, luts) {
+  let sig = 'pro';
+  sig += '|RGB' + (luts.rgb ? channelSig(e, 3) : '');
+  sig += '|R' + (luts.r ? channelSig(e, 10) : '');
+  sig += '|G' + (luts.g ? channelSig(e, 17) : '');
+  sig += '|B' + (luts.b ? channelSig(e, 24) : '');
+  sig += '|A' + (luts.a ? channelSig(e, 31) : '');
+  return sig;
+}
+
+// é€åƒç´ æŸ¥è¡¨ï¼šå…ˆå„é€šé“å•ç‹¬ LUTï¼Œå† RGB å¤åˆ LUT åˆæˆ
+function applyProLevelsPixels(data, luts, skipTransparent) {
+  let lutR = luts.r;
+  let lutG = luts.g;
+  let lutB = luts.b;
+  let lutA = luts.a;
+  let lutRGB = luts.rgb;
+  let i;
+  let len = data.length;
+  for (i = 0; i < len; i += 4) {
+    if (skipTransparent && data[i + 3] === 0) {
+      continue;
+    }
+    let r = lutR ? lutR[data[i]] : data[i];
+    let g = lutG ? lutG[data[i + 1]] : data[i + 1];
+    let b = lutB ? lutB[data[i + 2]] : data[i + 2];
+    let a = lutA ? lutA[data[i + 3]] : data[i + 3];
+    if (lutRGB) {
+      r = lutRGB[r];
+      g = lutRGB[g];
+      b = lutRGB[b];
+    }
+    data[i] = r;
+    data[i + 1] = g;
+    data[i + 2] = b;
+    data[i + 3] = a;
+  }
+}
+
+// æ„å»º 256 é¡¹ LUTï¼ˆè¾“å…¥ 0-255 â†’ è¾“å‡º 0-255ï¼‰ã€‚å¯¹æ ‡ SVG getTableValueï¼Œè¾“å‡ºä¹˜ 255ã€‚
+function buildLUT(inBlack, inWhite, gamma, outBlack, outWhite) {
+  let lut = new Uint8ClampedArray(256);
+  let min = Math.min(inBlack, inWhite);
+  let max = Math.max(inBlack, inWhite);
+  let inDelta = inWhite - inBlack;
+  let outDelta = outWhite - outBlack;
+  let i;
+  for (i = 0; i < 256; i += 1) {
+    let perc = i / 255;
+    let out;
+    if (perc <= min) {
+      out = inDelta < 0 ? outWhite : outBlack;
+    } else if (perc >= max) {
+      out = inDelta < 0 ? outBlack : outWhite;
+    } else {
+      out = outBlack + outDelta * Math.pow((perc - inBlack) / inDelta, 1 / gamma);
+    }
+    lut[i] = out * 255;
+  }
+  return lut;
+}
+
+function channelSig(e, base) {
+  return e[base].p.v + ',' + e[base + 1].p.v + ',' + e[base + 2].p.v + ',' + e[base + 3].p.v + ',' + e[base + 4].p.v;
+}
+
+export default CVProLevelsEffect;
+Â’Ù›C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\functionExtensions.jsÙ´C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\elements\canvasElements\effects\CVBasePixelEffect.jsÙ´C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\elements\canvasElements\effects\CVProLevelsEffect.jsÔrB˜±isLocalDependency¯isNodeEntryFile§pkgPath§pkgNameªpkgVersion±belongProjectPath±dependencyPkgInfo¨commonjsÂÂÙsC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie¬@ohos/lottie¦2.0.38Ù6C:\workspace\project\HarmonyOS_Project\lottie_pet_verbÔrC’§pkgNameªpkgVersion¬@ohos/lottie¦2.0.38ÔrD’°hasDefaultExportªisCommonJSÃÂÃÚ‡import {
+  extendPrototype,
+} from '../../../utils/functionExtensions';
+import CVBasePixelEffect from './CVBasePixelEffect';
+
+// ProLevels æ•ˆæœï¼ˆty:24ï¼‰ï¼šæŒ‰é€šé“è¿›è¡Œè‰²é˜¶è°ƒæ•´ï¼ˆinput black/whiteã€gammaã€output black/whiteï¼‰ã€‚
+// å…ˆå¯¹å„é€šé“(R/G/B/A)å•ç‹¬æŸ¥è¡¨ï¼Œå†å¯¹ RGB å¤åˆé€šé“æŸ¥è¡¨ã€‚å¯¹æ ‡ SVG ç‰ˆ feComponentTransfer(table)ï¼Œ
+// ç”¨ 256 é¡¹ LUT ä»£æ›¿é€åƒç´ è®¡ç®—ã€‚ä»…å¯¹éé»˜è®¤å‚æ•°çš„é€šé“ç”Ÿæˆ LUTï¼ˆä¸ SVG ä»…åˆ›å»ºå¯¹åº” feFunc ä¸€è‡´ï¼‰ã€‚
+function CVProLevelsEffect(filterManager, elem) {
+  CVBasePixelEffect.call(this, filterManager, elem);
+}
+
+extendPrototype([CVBasePixelEffect], CVProLevelsEffect);
+
+// å‚æ•°ç´¢å¼•ï¼ˆä¸ SVG SVGProLevelsFilter å®Œå…¨ä¸€è‡´ï¼‰ï¼š
+// RGB å¤åˆ: [3]inBlack [4]inWhite [5]gamma [6]outBlack [7]outWhite
+// Red: [10-14]  Green: [17-21]  Blue: [24-28]  Alpha: [31-35]
+CVProLevelsEffect.prototype.applyAfterContent = function () {
+  let e = this.filterManager.effectElements;
+  if (!e) {
+    return;
+  }
+  let luts = buildProLevelsLUTs(e);
+  if (!luts) {
+    return;
+  }
+  let paramSig = buildProLevelsSig(e, luts);
+  // æœ‰ alpha è°ƒæ•´æ—¶ä¸è·³è¿‡é€æ˜åƒç´ ï¼ˆalpha å¯èƒ½å˜åŒ–ï¼‰ï¼Œå¦åˆ™è·³è¿‡é€æ˜åƒç´ ä»¥æé€Ÿ
+  let skipTransparent = !luts.a;
+  this._applyPerPixel(paramSig, function (data) {
+    applyProLevelsPixels(data, luts, skipTransparent);
+  });
+};
+
+// åˆ¤æ–­æŸé€šé“æ˜¯å¦éé»˜è®¤ï¼ˆä»»ä¸€å‚æ•°åŠ¨ç”»æˆ–åç¦»é»˜è®¤å€¼ inBlack=0,inWhite=1,gamma=1,outBlack=0,outWhite=1ï¼‰ã€‚
+// ä¸ SVG SVGProLevelsFilter ä¸­åˆ›å»º feFunc çš„æ¡ä»¶ä¸€è‡´ã€‚
+function channelNonDefault(e, base) {
+  return e[base].p.k || e[base].p.v !== 0 ||
+    e[base + 1].p.k || e[base + 1].p.v !== 1 ||
+    e[base + 2].p.k || e[base + 2].p.v !== 1 ||
+    e[base + 3].p.k || e[base + 3].p.v !== 0 ||
+    e[base + 4].p.k || e[base + 4].p.v !== 1;
+}
+
+// ä¸ºæ‰€æœ‰éé»˜è®¤é€šé“æ„å»º LUT å¹¶è¿”å›é›†åˆï¼›å…¨éƒ¨é»˜è®¤æ—¶è¿”å› nullã€‚
+function buildProLevelsLUTs(e) {
+  let hasRGB = channelNonDefault(e, 3);
+  let hasR = channelNonDefault(e, 10);
+  let hasG = channelNonDefault(e, 17);
+  let hasB = channelNonDefault(e, 24);
+  let hasA = channelNonDefault(e, 31);
+  if (!hasRGB && !hasR && !hasG && !hasB && !hasA) {
+    return null;
+  }
+  return {
+    rgb: hasRGB ? buildLUT(e[3].p.v, e[4].p.v, e[5].p.v, e[6].p.v, e[7].p.v) : null,
+    r: hasR ? buildLUT(e[10].p.v, e[11].p.v, e[12].p.v, e[13].p.v, e[14].p.v) : null,
+    g: hasG ? buildLUT(e[17].p.v, e[18].p.v, e[19].p.v, e[20].p.v, e[21].p.v) : null,
+    b: hasB ? buildLUT(e[24].p.v, e[25].p.v, e[26].p.v, e[27].p.v, e[28].p.v) : null,
+    a: hasA ? buildLUT(e[31].p.v, e[32].p.v, e[33].p.v, e[34].p.v, e[35].p.v) : null,
+  };
+}
+
+// æ„å»ºæ•ˆæœå‚æ•°ç­¾åå­—ç¬¦ä¸²ï¼Œä¾› _applyPerPixel ç¼“å­˜å¤ç”¨åˆ¤æ–­
+function buildProLevelsSig(e, luts) {
+  let sig = 'pro';
+  sig += '|RGB' + (luts.rgb ? channelSig(e, 3) : '');
+  sig += '|R' + (luts.r ? channelSig(e, 10) : '');
+  sig += '|G' + (luts.g ? channelSig(e, 17) : '');
+  sig += '|B' + (luts.b ? channelSig(e, 24) : '');
+  sig += '|A' + (luts.a ? channelSig(e, 31) : '');
+  return sig;
+}
+
+// é€åƒç´ æŸ¥è¡¨ï¼šå…ˆå„é€šé“å•ç‹¬ LUTï¼Œå† RGB å¤åˆ LUT åˆæˆ
+function applyProLevelsPixels(data, luts, skipTransparent) {
+  let lutR = luts.r;
+  let lutG = luts.g;
+  let lutB = luts.b;
+  let lutA = luts.a;
+  let lutRGB = luts.rgb;
+  let i;
+  let len = data.length;
+  for (i = 0; i < len; i += 4) {
+    if (skipTransparent && data[i + 3] === 0) {
+      continue;
+    }
+    let r = lutR ? lutR[data[i]] : data[i];
+    let g = lutG ? lutG[data[i + 1]] : data[i + 1];
+    let b = lutB ? lutB[data[i + 2]] : data[i + 2];
+    let a = lutA ? lutA[data[i + 3]] : data[i + 3];
+    if (lutRGB) {
+      r = lutRGB[r];
+      g = lutRGB[g];
+      b = lutRGB[b];
+    }
+    data[i] = r;
+    data[i + 1] = g;
+    data[i + 2] = b;
+    data[i + 3] = a;
+  }
+}
+
+// æ„å»º 256 é¡¹ LUTï¼ˆè¾“å…¥ 0-255 â†’ è¾“å‡º 0-255ï¼‰ã€‚å¯¹æ ‡ SVG getTableValueï¼Œè¾“å‡ºä¹˜ 255ã€‚
+function buildLUT(inBlack, inWhite, gamma, outBlack, outWhite) {
+  let lut = new Uint8ClampedArray(256);
+  let min = Math.min(inBlack, inWhite);
+  let max = Math.max(inBlack, inWhite);
+  let inDelta = inWhite - inBlack;
+  let outDelta = outWhite - outBlack;
+  let i;
+  for (i = 0; i < 256; i += 1) {
+    let perc = i / 255;
+    let out;
+    if (perc <= min) {
+      out = inDelta < 0 ? outWhite : outBlack;
+    } else if (perc >= max) {
+      out = inDelta < 0 ? outBlack : outWhite;
+    } else {
+      out = outBlack + outDelta * Math.pow((perc - inBlack) / inDelta, 1 / gamma);
+    }
+    lut[i] = out * 255;
+  }
+  return lut;
+}
+
+function channelSig(e, base) {
+  return e[base].p.v + ',' + e[base + 1].p.v + ',' + e[base + 2].p.v + ',' + e[base + 3].p.v + ',' + e[base + 4].p.v;
+}
+
+export default CVProLevelsEffect;
+ÔrE•§version¨mappings¥names§sources®sourcesContentÜ „‘”    ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”  	 ‘”  
+ ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”    ‘”  ! ‘”  " ‘”  # ‘”  $ ‘”  % ‘”  & ‘”  ' ‘”  ( ‘”  ) ‘”  * ‘”  + ‘”  , ‘”  - ‘”  . ‘”  / ‘”  0 ‘”  1 ‘”  2 ‘”  3 ‘”  4 ‘”  5 ‘”  6 ‘”  7 ‘”  8 ‘”  9 ‘”  : ‘”  ; ‘”  < ‘”  = ‘”  > ‘”  ? ‘”  Ì@ ‘”  ÌA ‘”  ÌB ‘”  ÌC ‘”  ÌD ‘”  ÌE ‘”  ÌF ‘”  ÌG ‘”  ÌH ‘”  ÌI ‘”  ÌJ ‘”  ÌK ‘”  ÌL ‘”  ÌM ‘”  ÌN ‘”  ÌO ‘”  ÌP ‘”  ÌQ ‘”  ÌR ‘”  ÌS ‘”  ÌT ‘”  ÌU ‘”  ÌV ‘”  ÌW ‘”  ÌX ‘”  ÌY ‘”  ÌZ ‘”  Ì[ ‘”  Ì\ ‘”  Ì] ‘”  Ì^ ‘”  Ì_ ‘”  Ì` ‘”  Ìa ‘”  Ìb ‘”  Ìc ‘”  Ìd ‘”  Ìe ‘”  Ìf ‘”  Ìg ‘”  Ìh ‘”  Ìi ‘”  Ìj ‘”  Ìk ‘”  Ìl ‘”  Ìm ‘”  Ìn ‘”  Ìo ‘”  Ìp ‘”  Ìq ‘”  Ìr ‘”  Ìs ‘”  Ìt ‘”  Ìu ‘”  Ìv ‘”  Ìw ‘”  Ìx ‘”  Ìy ‘”  Ìz ‘”  Ì{ ‘”  Ì| ‘”  Ì} ‘”  Ì~ ‘”  Ì ‘”  Ì€ ‘”  Ì ‘”  Ì‚ ‘Ù´C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\elements\canvasElements\effects\CVProLevelsEffect.js‘Ú‡import {
+  extendPrototype,
+} from '../../../utils/functionExtensions';
+import CVBasePixelEffect from './CVBasePixelEffect';
+
+// ProLevels æ•ˆæœï¼ˆty:24ï¼‰ï¼šæŒ‰é€šé“è¿›è¡Œè‰²é˜¶è°ƒæ•´ï¼ˆinput black/whiteã€gammaã€output black/whiteï¼‰ã€‚
+// å…ˆå¯¹å„é€šé“(R/G/B/A)å•ç‹¬æŸ¥è¡¨ï¼Œå†å¯¹ RGB å¤åˆé€šé“æŸ¥è¡¨ã€‚å¯¹æ ‡ SVG ç‰ˆ feComponentTransfer(table)ï¼Œ
+// ç”¨ 256 é¡¹ LUT ä»£æ›¿é€åƒç´ è®¡ç®—ã€‚ä»…å¯¹éé»˜è®¤å‚æ•°çš„é€šé“ç”Ÿæˆ LUTï¼ˆä¸ SVG ä»…åˆ›å»ºå¯¹åº” feFunc ä¸€è‡´ï¼‰ã€‚
+function CVProLevelsEffect(filterManager, elem) {
+  CVBasePixelEffect.call(this, filterManager, elem);
+}
+
+extendPrototype([CVBasePixelEffect], CVProLevelsEffect);
+
+// å‚æ•°ç´¢å¼•ï¼ˆä¸ SVG SVGProLevelsFilter å®Œå…¨ä¸€è‡´ï¼‰ï¼š
+// RGB å¤åˆ: [3]inBlack [4]inWhite [5]gamma [6]outBlack [7]outWhite
+// Red: [10-14]  Green: [17-21]  Blue: [24-28]  Alpha: [31-35]
+CVProLevelsEffect.prototype.applyAfterContent = function () {
+  let e = this.filterManager.effectElements;
+  if (!e) {
+    return;
+  }
+  let luts = buildProLevelsLUTs(e);
+  if (!luts) {
+    return;
+  }
+  let paramSig = buildProLevelsSig(e, luts);
+  // æœ‰ alpha è°ƒæ•´æ—¶ä¸è·³è¿‡é€æ˜åƒç´ ï¼ˆalpha å¯èƒ½å˜åŒ–ï¼‰ï¼Œå¦åˆ™è·³è¿‡é€æ˜åƒç´ ä»¥æé€Ÿ
+  let skipTransparent = !luts.a;
+  this._applyPerPixel(paramSig, function (data) {
+    applyProLevelsPixels(data, luts, skipTransparent);
+  });
+};
+
+// åˆ¤æ–­æŸé€šé“æ˜¯å¦éé»˜è®¤ï¼ˆä»»ä¸€å‚æ•°åŠ¨ç”»æˆ–åç¦»é»˜è®¤å€¼ inBlack=0,inWhite=1,gamma=1,outBlack=0,outWhite=1ï¼‰ã€‚
+// ä¸ SVG SVGProLevelsFilter ä¸­åˆ›å»º feFunc çš„æ¡ä»¶ä¸€è‡´ã€‚
+function channelNonDefault(e, base) {
+  return e[base].p.k || e[base].p.v !== 0 ||
+    e[base + 1].p.k || e[base + 1].p.v !== 1 ||
+    e[base + 2].p.k || e[base + 2].p.v !== 1 ||
+    e[base + 3].p.k || e[base + 3].p.v !== 0 ||
+    e[base + 4].p.k || e[base + 4].p.v !== 1;
+}
+
+// ä¸ºæ‰€æœ‰éé»˜è®¤é€šé“æ„å»º LUT å¹¶è¿”å›é›†åˆï¼›å…¨éƒ¨é»˜è®¤æ—¶è¿”å› nullã€‚
+function buildProLevelsLUTs(e) {
+  let hasRGB = channelNonDefault(e, 3);
+  let hasR = channelNonDefault(e, 10);
+  let hasG = channelNonDefault(e, 17);
+  let hasB = channelNonDefault(e, 24);
+  let hasA = channelNonDefault(e, 31);
+  if (!hasRGB && !hasR && !hasG && !hasB && !hasA) {
+    return null;
+  }
+  return {
+    rgb: hasRGB ? buildLUT(e[3].p.v, e[4].p.v, e[5].p.v, e[6].p.v, e[7].p.v) : null,
+    r: hasR ? buildLUT(e[10].p.v, e[11].p.v, e[12].p.v, e[13].p.v, e[14].p.v) : null,
+    g: hasG ? buildLUT(e[17].p.v, e[18].p.v, e[19].p.v, e[20].p.v, e[21].p.v) : null,
+    b: hasB ? buildLUT(e[24].p.v, e[25].p.v, e[26].p.v, e[27].p.v, e[28].p.v) : null,
+    a: hasA ? buildLUT(e[31].p.v, e[32].p.v, e[33].p.v, e[34].p.v, e[35].p.v) : null,
+  };
+}
+
+// æ„å»ºæ•ˆæœå‚æ•°ç­¾åå­—ç¬¦ä¸²ï¼Œä¾› _applyPerPixel ç¼“å­˜å¤ç”¨åˆ¤æ–­
+function buildProLevelsSig(e, luts) {
+  let sig = 'pro';
+  sig += '|RGB' + (luts.rgb ? channelSig(e, 3) : '');
+  sig += '|R' + (luts.r ? channelSig(e, 10) : '');
+  sig += '|G' + (luts.g ? channelSig(e, 17) : '');
+  sig += '|B' + (luts.b ? channelSig(e, 24) : '');
+  sig += '|A' + (luts.a ? channelSig(e, 31) : '');
+  return sig;
+}
+
+// é€åƒç´ æŸ¥è¡¨ï¼šå…ˆå„é€šé“å•ç‹¬ LUTï¼Œå† RGB å¤åˆ LUT åˆæˆ
+function applyProLevelsPixels(data, luts, skipTransparent) {
+  let lutR = luts.r;
+  let lutG = luts.g;
+  let lutB = luts.b;
+  let lutA = luts.a;
+  let lutRGB = luts.rgb;
+  let i;
+  let len = data.length;
+  for (i = 0; i < len; i += 4) {
+    if (skipTransparent && data[i + 3] === 0) {
+      continue;
+    }
+    let r = lutR ? lutR[data[i]] : data[i];
+    let g = lutG ? lutG[data[i + 1]] : data[i + 1];
+    let b = lutB ? lutB[data[i + 2]] : data[i + 2];
+    let a = lutA ? lutA[data[i + 3]] : data[i + 3];
+    if (lutRGB) {
+      r = lutRGB[r];
+      g = lutRGB[g];
+      b = lutRGB[b];
+    }
+    data[i] = r;
+    data[i + 1] = g;
+    data[i + 2] = b;
+    data[i + 3] = a;
+  }
+}
+
+// æ„å»º 256 é¡¹ LUTï¼ˆè¾“å…¥ 0-255 â†’ è¾“å‡º 0-255ï¼‰ã€‚å¯¹æ ‡ SVG getTableValueï¼Œè¾“å‡ºä¹˜ 255ã€‚
+function buildLUT(inBlack, inWhite, gamma, outBlack, outWhite) {
+  let lut = new Uint8ClampedArray(256);
+  let min = Math.min(inBlack, inWhite);
+  let max = Math.max(inBlack, inWhite);
+  let inDelta = inWhite - inBlack;
+  let outDelta = outWhite - outBlack;
+  let i;
+  for (i = 0; i < 256; i += 1) {
+    let perc = i / 255;
+    let out;
+    if (perc <= min) {
+      out = inDelta < 0 ? outWhite : outBlack;
+    } else if (perc >= max) {
+      out = inDelta < 0 ? outBlack : outWhite;
+    } else {
+      out = outBlack + outDelta * Math.pow((perc - inBlack) / inDelta, 1 / gamma);
+    }
+    lut[i] = out * 255;
+  }
+  return lut;
+}
+
+function channelSig(e, base) {
+  return e[base].p.v + ',' + e[base + 1].p.v + ',' + e[base + 2].p.v + ',' + e[base + 3].p.v + ',' + e[base + 4].p.v;
+}
+
+export default CVProLevelsEffect;
+ÔrF’Ù!../../../utils/functionExtensions³./CVBasePixelEffectÔrG—ªassertions¨external¢id¤meta±moduleSideEffectsªresolvedByµsyntheticNamedExportsAÂÙ›C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\functionExtensions.jsAÃªoh-resolveÂGAÂÙ´C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\elements\canvasElements\effects\CVBasePixelEffect.jsAÃªoh-resolveÂ‘ÔrH’§missing¦pluginÃ¦genAbcÂÔ  ÔrI”²dynamicImportCache¹exportAllDeclarationCache»exportNamedDeclarationCache«importCache’ÔrJ•¤type¥start£endªspecifiers¦source±ImportDeclaration ÌG‘ÔrK•¤type¥start£end¨imported¥local¯ImportSpecifierÔrL”¤type¥start£end¤nameªIdentifier¯extendPrototypeLªIdentifier¯extendPrototypeÔrM•¤type¥start£end¥value£raw§Literal#ÌFÙ!../../../utils/functionExtensionsÙ#'../../../utils/functionExtensions'J±ImportDeclarationÌHÌ|‘ÔrN”¤type¥start£end¥local¶ImportDefaultSpecifierÌOÌ`LªIdentifierÌOÌ`±CVBasePixelEffectM§LiteralÌfÌ{³./CVBasePixelEffectµ'./CVBasePixelEffect'

@@ -1,0 +1,53 @@
+{
+  "app": {
+    // 签名配置：由 DevEco「自动生成签名」写入。
+    // 注意 products 里必须用 signingConfig 引用这里的 name，否则打出来是 *-unsigned.hap
+    "signingConfigs": [
+      {
+        "name": "default",
+        "type": "HarmonyOS",
+        "material": {
+          "certpath": "C:\\Users\\11265\\.ohos\\config\\default_lottie_pet_verb_-FwhxIcx2SfDEraCdnH8OVPIREzYztrtT1Y44-IP_mQ=.cer",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000001A2B973CB9B90C168FD8E0A8FAFCEAB1CEC6569B57714D4ECF0FA0B3040ACA3C6AF33E2CCDBE6C",
+          "profile": "C:\\Users\\11265\\.ohos\\config\\default_lottie_pet_verb_-FwhxIcx2SfDEraCdnH8OVPIREzYztrtT1Y44-IP_mQ=.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "C:\\Users\\11265\\.ohos\\config\\default_lottie_pet_verb_-FwhxIcx2SfDEraCdnH8OVPIREzYztrtT1Y44-IP_mQ=.p12",
+          "storePassword": "0000001A1F3C9FDDE37EBA01263E1AD2BD7581235A303283D0DB8FF795752E3976354B628BC5B2B25DFA"
+        }
+      }
+    ],
+    "products": [
+      {
+        "name": "default",
+        // 关键：引用上面 signingConfigs 的 name，构建时才会对 HAP 签名
+        "signingConfig": "default",
+        "targetSdkVersion": "5.1.0(18)",
+        "compatibleSdkVersion": "5.1.0(18)",
+        "runtimeOS": "HarmonyOS"
+      }
+    ],
+    "buildModeSet": [
+      {
+        "name": "debug"
+      },
+      {
+        "name": "release"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "name": "entry",
+      "srcPath": "./entry",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    }
+  ]
+}

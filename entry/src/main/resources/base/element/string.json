@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Lottie 表宠动画演示模块"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Lottie 表宠动画演示"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "LottiePet"
+    }
+  ]
+}

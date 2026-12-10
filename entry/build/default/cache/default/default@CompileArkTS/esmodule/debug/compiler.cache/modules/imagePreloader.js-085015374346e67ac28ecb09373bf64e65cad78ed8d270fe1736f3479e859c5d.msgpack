@@ -1,0 +1,1236 @@
+Ôr@Ÿªassertions¤code´customTransformCache¬dependencies¢id¤meta±moduleSideEffects¬originalCode±originalSourcemap«resolvedIds®sourcemapChainµsyntheticNamedExportsµtransformDependencies®transformFiles¨cacheAstÔrAÚ0ƒimport { isSafari } from './common';
+import createNS from './helpers/svg_elements';
+import dataManager from './DataManager';
+import image from '@ohos.multimedia.image';
+import fs from '@ohos.file.fs';
+import {LogUtil} from './LogUtil'
+
+//ç±»å‹å®šä¹‰å‚è€ƒ https://lottiefiles.github.io/lottie-docs/assets/
+const SOURCE_BASE64 = /data:image\/([a-zA-Z0-9+-]+\/?);base64/;
+const TYPE_IMAGE_SOURCE_RAWFILE = 0
+const TYPE_IMAGE_SOURCE_BASE64 = 1
+
+const ImagePreloader = (function () {
+  var proxyImage = (function () {
+
+    // ä½¿ç”¨ç©ºå¯¹è±¡æ›¿ä»£ä¸æ”¯æŒåŠ¨æ€åˆ›å»ºçš„Canvasç»„ä»¶
+    return {  };
+  }());
+
+  function imageLoaded() {
+    this.loadedAssets += 1;
+    if (this.loadedAssets === this.totalImages && this.loadedFootagesCount === this.totalFootages) {
+      if (this.imagesLoadedCb) {
+        this.imagesLoadedCb(null);
+      }
+    }
+  }
+  function footageLoaded() {
+    this.loadedFootagesCount += 1;
+    if (this.loadedAssets === this.totalImages && this.loadedFootagesCount === this.totalFootages) {
+      if (this.imagesLoadedCb) {
+        this.imagesLoadedCb(null);
+      }
+    }
+  }
+
+  function getAssetsPath(assetData, assetsPath, originalPath) {
+    var path = '';
+    if (assetData.e) {
+      path = assetData.p;
+    } else if (assetsPath) {
+      var imagePath = assetData.p;
+      if (imagePath.indexOf('images/') !== -1) {
+        imagePath = imagePath.split('/')[1];
+      }
+      path = assetsPath + imagePath;
+    } else {
+      path = originalPath;
+      path += assetData.u ? assetData.u : '';
+      path += assetData.p;
+    }
+    return path;
+  }
+
+  function testImageLoaded(img) {
+    var _count = 0;
+    var intervalId = setInterval(function () {
+      var box = img.getBBox();
+      if (box.width || _count > 500) {
+        this._imageLoaded();
+        clearInterval(intervalId);
+      }
+      _count += 1;
+    }.bind(this), 50);
+  }
+
+  function generatePixelMapAndRefreshUI2(data, ob, callback) {
+    let image_source = null;
+    try {
+      image_source = image.createImageSource(data)
+      //piexlmapæ”¹æˆä¸å¯ç¼–è¾‘çŠ¶æ€ï¼Œä¼˜åŒ–å›¾å½¢å›¾åƒç«¯è¯»å–é€Ÿåº¦
+      let opts = {
+        editable: false,
+        desiredPixelFormat: image.PixelMapFormat.RGBA_8888
+      };
+      //åˆ›å»ºpixel_map
+      image_source?.createPixelMap(opts, (err, pixel_map) => {
+        if (!err) {
+          ob.img.pixel_map = pixel_map;
+          // æŠ½å–ä¸ºç‹¬ç«‹å‡½æ•°ï¼Œå‡å°‘ä¸€å±‚åµŒå¥—
+          handleImageDimensions(ob, () => {
+            callback?.();
+          });
+        } else {
+          callback();
+        }
+        image_source.release();
+      });
+    } catch (err) {
+      // æ•è· createImageSource çš„åŒæ­¥å¼‚å¸¸
+      LogUtil.error('image.createImageSource å¼‚å¸¸:', err);
+      if (image_source) {
+        image_source.release();
+      }
+      callback?.();
+    }
+  }
+
+  // ç‹¬ç«‹çš„å°ºå¯¸å¤„ç†å‡½æ•°
+  function handleImageDimensions(ob, callback) {
+    if (ob.assetData?.w && ob.assetData?.h) {
+      ob.img.width = Number(ob.assetData.w);
+      ob.img.height = Number(ob.assetData.h);
+      callback?.();
+      return;
+    }
+
+    ob.img.pixel_map?.getImageInfo()
+      .then((imageInfo) => {
+        ob.img.width = imageInfo.size.width;
+        ob.img.height = imageInfo.size.height;
+        callback?.();
+      })
+      .catch((err) => {
+        LogUtil.error('getImageInfo å¤±è´¥:', err);
+        callback?.();
+      });
+  }
+
+  function createImageData(assetData) {
+    var path = getAssetsPath(assetData, this.assetsPath, this.path);
+    var img = createNS('image');
+    if (isSafari) {
+      this.testImageLoaded(img);
+    } else {
+      img.addEventListener('load', this._imageLoaded, false);
+    }
+    img.addEventListener('error', function () {
+      ob.img = proxyImage;
+      this._imageLoaded();
+    }.bind(this), false);
+    img.setAttributeNS('http://www.w3.org/1999/xlink', 'href', path);
+    if (this._elementHelper.append) {
+      this._elementHelper.append(img);
+    } else {
+      this._elementHelper.appendChild(img);
+    }
+    var ob = {
+      img: img,
+      assetData: assetData,
+    };
+    return ob;
+  }
+
+  function createImgData(assetData) {
+    var path = getAssetsPath(assetData, this.assetsPath, this.path);
+    var context = this.context;
+    if (context == null) {
+      context = getContext();
+    }
+    //å› OpenHarmonyæ— æ³•é€šè¿‡createTagåˆ›å»ºhtmlä¸­çš„imgæ ‡ç­¾ï¼Œæ‰€ä»¥è¿™é‡Œæ„é€ ä¸€ä¸ªimgå¯¹è±¡ï¼ŒåŒè¿›æ·»åŠ å…¶ä½¿ç”¨åˆ°çš„addEventListeneræ–¹æ³•
+    var img = {
+      addEventListener: function (type, callback, flag) {
+        if (type === "load") {
+            if (this._imageAssetDelegate) {
+                this._imageAssetDelegate(path, (err, pixel_map) => {
+                  if (pixel_map == null) {
+                    //assetData.eå€¼æ˜¯ä¸å”¯ä¸€çš„å‚æ•°ï¼Œæ‰€ä»¥ç”±assetData.på€¼æ¥åˆ¤æ–­å›¾ç‰‡èµ„æºæ˜¯base64å›¾ç‰‡èµ„æºï¼Œè¿˜æ˜¯å¤–éƒ¨å›¾ç‰‡èµ„æº
+                    if (SOURCE_BASE64.test(assetData.p)) { //æ­£åˆ™è¡¨è¾¾å¼åˆ¤æ–­æ˜¯å¦å«æœ‰data:image/;base64å­—æ®µ
+                      readBase64(assetData, ob, callback); //base64å›¾ç‰‡
+                    } else { //rawfileèµ„æºå›¾ç‰‡
+                      readRawFile(context, assetData, ob, callback);
+                    }
+                  } else {
+                    ob.img.pixel_map = pixel_map;
+                    if (ob.assetData && ob.assetData.w && ob.assetData.h) {
+                      ob.img.width = ob.assetData.w;
+                      ob.img.height = ob.assetData.h;
+                      callback();
+                    } else {
+                      //è·å–è§£æå‡ºæ¥çš„pixel_mapçš„å®½ã€é«˜
+                      pixel_map.getImageInfo().then((image_info) => {
+                        ob.img.width = image_info.size.width;
+                        ob.img.height = image_info.size.height;
+                        callback();
+                      });
+                    }
+                  }
+                });
+                return;
+            }
+          //assetData.eå€¼æ˜¯ä¸å”¯ä¸€çš„å‚æ•°ï¼Œæ‰€ä»¥ç”±assetData.på€¼æ¥åˆ¤æ–­å›¾ç‰‡èµ„æºæ˜¯base64å›¾ç‰‡èµ„æºï¼Œè¿˜æ˜¯å¤–éƒ¨å›¾ç‰‡èµ„æº
+          if (SOURCE_BASE64.test(assetData.p)) { //æ­£åˆ™è¡¨è¾¾å¼åˆ¤æ–­æ˜¯å¦å«æœ‰data:image/;base64å­—æ®µ
+            readBase64(assetData, ob, callback); //base64å›¾ç‰‡
+          } else { //rawfileèµ„æºå›¾ç‰‡
+            readRawFile(context, assetData, ob, callback);
+          }
+        }
+      }.bind(this)
+    };
+    var ob = {
+      img: img,
+      assetData: assetData,
+    };
+    img.crossOrigin = 'anonymous';
+    img.addEventListener('load', this._imageLoaded, false);
+    img.addEventListener('error', function () {
+      ob.img = proxyImage;
+      this._imageLoaded();
+    }.bind(this), false);
+    img.src = path;
+    return ob;
+  }
+
+  function readBase64(assetData, ob, callback) {
+    //generatePixelMapAndRefreshUIçš„å…¥å‚obå¯èƒ½ä¸ºundefinedï¼Œæ‰€ä»¥è¿™é‡Œéœ€è¦æ¯éš”ä¸€æ®µæ—¶é—´æ£€æµ‹ä¸€ä¸‹obæ˜¯å¦å®ä¾‹åŒ–å¥½äº†
+    let task_id = setInterval(() => {
+      if (!ob) {
+        return
+      }
+      generatePixelMapAndRefreshUI2(assetData.p, ob, callback)
+      //å–æ¶ˆå¾ªç¯æ£€æµ‹
+      clearInterval(task_id)
+    }, 10)
+  }
+
+  function readRawFile(context, assetData, ob, callback) {
+    if (!context || !assetData || !ob) {
+      LogUtil.warn('readRawFile: å‚æ•°æ— æ•ˆ');
+      callback?.();
+      return;
+    }
+
+    const res = assetData.u + assetData.p;
+    const filePath = context.filesDir + '/' + res;
+    let file = null;
+
+    try {
+      const isExist = fs.accessSync(filePath);
+      if (isExist) {
+        // æŠ½å–ä¸ºç‹¬ç«‹å‡½æ•°ï¼Œæ·±åº¦é™ä½
+        readFromFileSystem(filePath, ob, callback);
+      } else {
+        // æŠ½å–ä¸ºç‹¬ç«‹å‡½æ•°ï¼Œæ·±åº¦é™ä½
+        readFromRawFile(context, res, ob, callback);
+      }
+    } catch (err) {
+      LogUtil.error('readRawFile æ‰§è¡Œå¼‚å¸¸:', err);
+      callback?.();
+    }
+  }
+
+  // ========== ç‹¬ç«‹çš„æ–‡ä»¶ç³»ç»Ÿè¯»å–å‡½æ•° ==========
+  function readFromFileSystem(filePath, ob, callback) {
+    let file = null;
+    try {
+      file = fs.openSync(filePath, fs.OpenMode.READ_ONLY);
+      const stat = fs.statSync(filePath);
+      const arrayBuffer = new ArrayBuffer(stat.size);
+
+      fs.read(file.fd, arrayBuffer, (err, readLen) => {
+        // æ·±åº¦ç°åœ¨åªæœ‰ 3 å±‚
+        if (!err && readLen > 0) {
+          generatePixelMapAndRefreshUI2(arrayBuffer, ob, callback);
+        } else {
+          LogUtil.warn('readFromFileSystem: è¯»å–å¤±è´¥', err);
+          callback?.();
+        }
+        try {
+          fs.closeSync(file);
+        } catch (_) {
+        }
+        file = null;
+      });
+    } catch (openErr) {
+      LogUtil.error('readFromFileSystem: æ‰“å¼€æ–‡ä»¶å¤±è´¥', openErr);
+      if (file) {
+        try {
+          fs.closeSync(file);
+        } catch (_) {
+        }
+        file = null;
+      }
+      callback?.();
+    }
+  }
+
+  // ========== ç‹¬ç«‹çš„ RawFile è¯»å–å‡½æ•° ==========
+  function readFromRawFile(context, res, ob, callback) {
+    context.resourceManager.getRawFileContent(res, (err, rawFileContent) => {
+      // æ·±åº¦ç°åœ¨åªæœ‰ 3 å±‚
+      if (!err && rawFileContent) {
+        generatePixelMapAndRefreshUI2(rawFileContent.buffer, ob, callback);
+      } else {
+        LogUtil.warn('readFromRawFile: è·å–å¤±è´¥', err);
+        callback?.();
+      }
+    });
+  }
+
+  function createFootageData(data) {
+    var ob = {
+      assetData: data,
+    };
+    var path = getAssetsPath(data, this.assetsPath, this.path);
+    dataManager.loadData(path, function (footageData) {
+      ob.img = footageData;
+      this._footageLoaded();
+    }.bind(this), function () {
+      ob.img = {};
+      this._footageLoaded();
+    }.bind(this));
+    return ob;
+  }
+
+  function loadAssets(assets, cb) {
+    this.imagesLoadedCb = cb;
+    var i;
+    var len = assets.length;
+    for (i = 0; i < len; i += 1) {
+      if (!assets[i].layers) {
+        if (this.imagePath && this.imagePath != '') {
+          assets[i].u = this.imagePath;
+        }
+        if (!assets[i].t || assets[i].t === 'seq') {
+          this.totalImages += 1;
+          this.images.push(this._createImageData(assets[i]));
+        } else if (assets[i].t === 3) {
+          this.totalFootages += 1;
+          this.images.push(this.createFootageData(assets[i]));
+        }
+      }
+    }
+  }
+
+  function setPath(path) {
+    this.path = path || '';
+  }
+
+  function setAssetsPath(path) {
+    this.assetsPath = path || '';
+  }
+
+  function getAsset(assetData) {
+    var i = 0;
+    var len = this.images.length;
+    while (i < len) {
+      if (this.images[i].assetData === assetData) {
+        return this.images[i].img;
+      }
+      i += 1;
+    }
+    return null;
+  }
+
+  function destroy() {
+    this.imagesLoadedCb = null;
+    this.images.length = 0;
+  }
+
+  function loadedImages() {
+    return this.totalImages === this.loadedAssets;
+  }
+
+  function loadedFootages() {
+    return this.totalFootages === this.loadedFootagesCount;
+  }
+
+  function setImageAssetDelegate(imageAssetDelegate) {
+    this._imageAssetDelegate = imageAssetDelegate;
+  }
+
+  function setCacheType(type, elementHelper, context, imagePath) {
+    this.context = context;
+    this.imagePath = imagePath;
+    if (type === 'svg') {
+      this._elementHelper = elementHelper;
+      this._createImageData = this.createImageData.bind(this);
+    } else {
+      this._createImageData = this.createImgData.bind(this);
+    }
+  }
+
+  function ImagePreloaderFactory() {
+    this._imageLoaded = imageLoaded.bind(this);
+    this._footageLoaded = footageLoaded.bind(this);
+    this._imageAssetDelegate = null;
+    this.testImageLoaded = testImageLoaded.bind(this);
+    this.createFootageData = createFootageData.bind(this);
+    this.assetsPath = '';
+    this.path = '';
+    this.totalImages = 0;
+    this.totalFootages = 0;
+    this.loadedAssets = 0;
+    this.loadedFootagesCount = 0;
+    this.imagesLoadedCb = null;
+    this.images = [];
+    this.context = null;
+    this.imagePath = '';
+  }
+
+  ImagePreloaderFactory.prototype = {
+    loadAssets: loadAssets,
+    setAssetsPath: setAssetsPath,
+    setPath: setPath,
+    loadedImages: loadedImages,
+    loadedFootages: loadedFootages,
+    destroy: destroy,
+    getAsset: getAsset,
+    createImgData: createImgData,
+    createImageData: createImageData,
+    imageLoaded: imageLoaded,
+    footageLoaded: footageLoaded,
+    setCacheType: setCacheType,
+    setImageAssetDelegate: setImageAssetDelegate,
+  };
+
+  return ImagePreloaderFactory;
+}());
+
+export default ImagePreloader;
+Â–ÙC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\common.jsÙC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\helpers\svg_elements.jsÙ”C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\DataManager.jsÙ‡ hvigor_ignore_C:_workspace_env_devecostudio_5.0_devEcoStudio_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.multimedia.image.d.tsÙ~ hvigor_ignore_C:_workspace_env_devecostudio_5.0_devEcoStudio_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.file.fs.d.tsÙC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\LogUtil.jsÙ—C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\imagePreloader.jsÔrB˜±isLocalDependency¯isNodeEntryFile§pkgPath§pkgNameªpkgVersion±belongProjectPath±dependencyPkgInfo¨commonjsÂÂÙsC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie¬@ohos/lottie¦2.0.38Ù6C:\workspace\project\HarmonyOS_Project\lottie_pet_verbÔrC’§pkgNameªpkgVersion¬@ohos/lottie¦2.0.38ÔrD’°hasDefaultExportªisCommonJSÃÂÃÚ0ƒimport { isSafari } from './common';
+import createNS from './helpers/svg_elements';
+import dataManager from './DataManager';
+import image from '@ohos.multimedia.image';
+import fs from '@ohos.file.fs';
+import {LogUtil} from './LogUtil'
+
+//ç±»å‹å®šä¹‰å‚è€ƒ https://lottiefiles.github.io/lottie-docs/assets/
+const SOURCE_BASE64 = /data:image\/([a-zA-Z0-9+-]+\/?);base64/;
+const TYPE_IMAGE_SOURCE_RAWFILE = 0
+const TYPE_IMAGE_SOURCE_BASE64 = 1
+
+const ImagePreloader = (function () {
+  var proxyImage = (function () {
+
+    // ä½¿ç”¨ç©ºå¯¹è±¡æ›¿ä»£ä¸æ”¯æŒåŠ¨æ€åˆ›å»ºçš„Canvasç»„ä»¶
+    return {  };
+  }());
+
+  function imageLoaded() {
+    this.loadedAssets += 1;
+    if (this.loadedAssets === this.totalImages && this.loadedFootagesCount === this.totalFootages) {
+      if (this.imagesLoadedCb) {
+        this.imagesLoadedCb(null);
+      }
+    }
+  }
+  function footageLoaded() {
+    this.loadedFootagesCount += 1;
+    if (this.loadedAssets === this.totalImages && this.loadedFootagesCount === this.totalFootages) {
+      if (this.imagesLoadedCb) {
+        this.imagesLoadedCb(null);
+      }
+    }
+  }
+
+  function getAssetsPath(assetData, assetsPath, originalPath) {
+    var path = '';
+    if (assetData.e) {
+      path = assetData.p;
+    } else if (assetsPath) {
+      var imagePath = assetData.p;
+      if (imagePath.indexOf('images/') !== -1) {
+        imagePath = imagePath.split('/')[1];
+      }
+      path = assetsPath + imagePath;
+    } else {
+      path = originalPath;
+      path += assetData.u ? assetData.u : '';
+      path += assetData.p;
+    }
+    return path;
+  }
+
+  function testImageLoaded(img) {
+    var _count = 0;
+    var intervalId = setInterval(function () {
+      var box = img.getBBox();
+      if (box.width || _count > 500) {
+        this._imageLoaded();
+        clearInterval(intervalId);
+      }
+      _count += 1;
+    }.bind(this), 50);
+  }
+
+  function generatePixelMapAndRefreshUI2(data, ob, callback) {
+    let image_source = null;
+    try {
+      image_source = image.createImageSource(data)
+      //piexlmapæ”¹æˆä¸å¯ç¼–è¾‘çŠ¶æ€ï¼Œä¼˜åŒ–å›¾å½¢å›¾åƒç«¯è¯»å–é€Ÿåº¦
+      let opts = {
+        editable: false,
+        desiredPixelFormat: image.PixelMapFormat.RGBA_8888
+      };
+      //åˆ›å»ºpixel_map
+      image_source?.createPixelMap(opts, (err, pixel_map) => {
+        if (!err) {
+          ob.img.pixel_map = pixel_map;
+          // æŠ½å–ä¸ºç‹¬ç«‹å‡½æ•°ï¼Œå‡å°‘ä¸€å±‚åµŒå¥—
+          handleImageDimensions(ob, () => {
+            callback?.();
+          });
+        } else {
+          callback();
+        }
+        image_source.release();
+      });
+    } catch (err) {
+      // æ•è· createImageSource çš„åŒæ­¥å¼‚å¸¸
+      LogUtil.error('image.createImageSource å¼‚å¸¸:', err);
+      if (image_source) {
+        image_source.release();
+      }
+      callback?.();
+    }
+  }
+
+  // ç‹¬ç«‹çš„å°ºå¯¸å¤„ç†å‡½æ•°
+  function handleImageDimensions(ob, callback) {
+    if (ob.assetData?.w && ob.assetData?.h) {
+      ob.img.width = Number(ob.assetData.w);
+      ob.img.height = Number(ob.assetData.h);
+      callback?.();
+      return;
+    }
+
+    ob.img.pixel_map?.getImageInfo()
+      .then((imageInfo) => {
+        ob.img.width = imageInfo.size.width;
+        ob.img.height = imageInfo.size.height;
+        callback?.();
+      })
+      .catch((err) => {
+        LogUtil.error('getImageInfo å¤±è´¥:', err);
+        callback?.();
+      });
+  }
+
+  function createImageData(assetData) {
+    var path = getAssetsPath(assetData, this.assetsPath, this.path);
+    var img = createNS('image');
+    if (isSafari) {
+      this.testImageLoaded(img);
+    } else {
+      img.addEventListener('load', this._imageLoaded, false);
+    }
+    img.addEventListener('error', function () {
+      ob.img = proxyImage;
+      this._imageLoaded();
+    }.bind(this), false);
+    img.setAttributeNS('http://www.w3.org/1999/xlink', 'href', path);
+    if (this._elementHelper.append) {
+      this._elementHelper.append(img);
+    } else {
+      this._elementHelper.appendChild(img);
+    }
+    var ob = {
+      img: img,
+      assetData: assetData,
+    };
+    return ob;
+  }
+
+  function createImgData(assetData) {
+    var path = getAssetsPath(assetData, this.assetsPath, this.path);
+    var context = this.context;
+    if (context == null) {
+      context = getContext();
+    }
+    //å› OpenHarmonyæ— æ³•é€šè¿‡createTagåˆ›å»ºhtmlä¸­çš„imgæ ‡ç­¾ï¼Œæ‰€ä»¥è¿™é‡Œæ„é€ ä¸€ä¸ªimgå¯¹è±¡ï¼ŒåŒè¿›æ·»åŠ å…¶ä½¿ç”¨åˆ°çš„addEventListeneræ–¹æ³•
+    var img = {
+      addEventListener: function (type, callback, flag) {
+        if (type === "load") {
+            if (this._imageAssetDelegate) {
+                this._imageAssetDelegate(path, (err, pixel_map) => {
+                  if (pixel_map == null) {
+                    //assetData.eå€¼æ˜¯ä¸å”¯ä¸€çš„å‚æ•°ï¼Œæ‰€ä»¥ç”±assetData.på€¼æ¥åˆ¤æ–­å›¾ç‰‡èµ„æºæ˜¯base64å›¾ç‰‡èµ„æºï¼Œè¿˜æ˜¯å¤–éƒ¨å›¾ç‰‡èµ„æº
+                    if (SOURCE_BASE64.test(assetData.p)) { //æ­£åˆ™è¡¨è¾¾å¼åˆ¤æ–­æ˜¯å¦å«æœ‰data:image/;base64å­—æ®µ
+                      readBase64(assetData, ob, callback); //base64å›¾ç‰‡
+                    } else { //rawfileèµ„æºå›¾ç‰‡
+                      readRawFile(context, assetData, ob, callback);
+                    }
+                  } else {
+                    ob.img.pixel_map = pixel_map;
+                    if (ob.assetData && ob.assetData.w && ob.assetData.h) {
+                      ob.img.width = ob.assetData.w;
+                      ob.img.height = ob.assetData.h;
+                      callback();
+                    } else {
+                      //è·å–è§£æå‡ºæ¥çš„pixel_mapçš„å®½ã€é«˜
+                      pixel_map.getImageInfo().then((image_info) => {
+                        ob.img.width = image_info.size.width;
+                        ob.img.height = image_info.size.height;
+                        callback();
+                      });
+                    }
+                  }
+                });
+                return;
+            }
+          //assetData.eå€¼æ˜¯ä¸å”¯ä¸€çš„å‚æ•°ï¼Œæ‰€ä»¥ç”±assetData.på€¼æ¥åˆ¤æ–­å›¾ç‰‡èµ„æºæ˜¯base64å›¾ç‰‡èµ„æºï¼Œè¿˜æ˜¯å¤–éƒ¨å›¾ç‰‡èµ„æº
+          if (SOURCE_BASE64.test(assetData.p)) { //æ­£åˆ™è¡¨è¾¾å¼åˆ¤æ–­æ˜¯å¦å«æœ‰data:image/;base64å­—æ®µ
+            readBase64(assetData, ob, callback); //base64å›¾ç‰‡
+          } else { //rawfileèµ„æºå›¾ç‰‡
+            readRawFile(context, assetData, ob, callback);
+          }
+        }
+      }.bind(this)
+    };
+    var ob = {
+      img: img,
+      assetData: assetData,
+    };
+    img.crossOrigin = 'anonymous';
+    img.addEventListener('load', this._imageLoaded, false);
+    img.addEventListener('error', function () {
+      ob.img = proxyImage;
+      this._imageLoaded();
+    }.bind(this), false);
+    img.src = path;
+    return ob;
+  }
+
+  function readBase64(assetData, ob, callback) {
+    //generatePixelMapAndRefreshUIçš„å…¥å‚obå¯èƒ½ä¸ºundefinedï¼Œæ‰€ä»¥è¿™é‡Œéœ€è¦æ¯éš”ä¸€æ®µæ—¶é—´æ£€æµ‹ä¸€ä¸‹obæ˜¯å¦å®ä¾‹åŒ–å¥½äº†
+    let task_id = setInterval(() => {
+      if (!ob) {
+        return
+      }
+      generatePixelMapAndRefreshUI2(assetData.p, ob, callback)
+      //å–æ¶ˆå¾ªç¯æ£€æµ‹
+      clearInterval(task_id)
+    }, 10)
+  }
+
+  function readRawFile(context, assetData, ob, callback) {
+    if (!context || !assetData || !ob) {
+      LogUtil.warn('readRawFile: å‚æ•°æ— æ•ˆ');
+      callback?.();
+      return;
+    }
+
+    const res = assetData.u + assetData.p;
+    const filePath = context.filesDir + '/' + res;
+    let file = null;
+
+    try {
+      const isExist = fs.accessSync(filePath);
+      if (isExist) {
+        // æŠ½å–ä¸ºç‹¬ç«‹å‡½æ•°ï¼Œæ·±åº¦é™ä½
+        readFromFileSystem(filePath, ob, callback);
+      } else {
+        // æŠ½å–ä¸ºç‹¬ç«‹å‡½æ•°ï¼Œæ·±åº¦é™ä½
+        readFromRawFile(context, res, ob, callback);
+      }
+    } catch (err) {
+      LogUtil.error('readRawFile æ‰§è¡Œå¼‚å¸¸:', err);
+      callback?.();
+    }
+  }
+
+  // ========== ç‹¬ç«‹çš„æ–‡ä»¶ç³»ç»Ÿè¯»å–å‡½æ•° ==========
+  function readFromFileSystem(filePath, ob, callback) {
+    let file = null;
+    try {
+      file = fs.openSync(filePath, fs.OpenMode.READ_ONLY);
+      const stat = fs.statSync(filePath);
+      const arrayBuffer = new ArrayBuffer(stat.size);
+
+      fs.read(file.fd, arrayBuffer, (err, readLen) => {
+        // æ·±åº¦ç°åœ¨åªæœ‰ 3 å±‚
+        if (!err && readLen > 0) {
+          generatePixelMapAndRefreshUI2(arrayBuffer, ob, callback);
+        } else {
+          LogUtil.warn('readFromFileSystem: è¯»å–å¤±è´¥', err);
+          callback?.();
+        }
+        try {
+          fs.closeSync(file);
+        } catch (_) {
+        }
+        file = null;
+      });
+    } catch (openErr) {
+      LogUtil.error('readFromFileSystem: æ‰“å¼€æ–‡ä»¶å¤±è´¥', openErr);
+      if (file) {
+        try {
+          fs.closeSync(file);
+        } catch (_) {
+        }
+        file = null;
+      }
+      callback?.();
+    }
+  }
+
+  // ========== ç‹¬ç«‹çš„ RawFile è¯»å–å‡½æ•° ==========
+  function readFromRawFile(context, res, ob, callback) {
+    context.resourceManager.getRawFileContent(res, (err, rawFileContent) => {
+      // æ·±åº¦ç°åœ¨åªæœ‰ 3 å±‚
+      if (!err && rawFileContent) {
+        generatePixelMapAndRefreshUI2(rawFileContent.buffer, ob, callback);
+      } else {
+        LogUtil.warn('readFromRawFile: è·å–å¤±è´¥', err);
+        callback?.();
+      }
+    });
+  }
+
+  function createFootageData(data) {
+    var ob = {
+      assetData: data,
+    };
+    var path = getAssetsPath(data, this.assetsPath, this.path);
+    dataManager.loadData(path, function (footageData) {
+      ob.img = footageData;
+      this._footageLoaded();
+    }.bind(this), function () {
+      ob.img = {};
+      this._footageLoaded();
+    }.bind(this));
+    return ob;
+  }
+
+  function loadAssets(assets, cb) {
+    this.imagesLoadedCb = cb;
+    var i;
+    var len = assets.length;
+    for (i = 0; i < len; i += 1) {
+      if (!assets[i].layers) {
+        if (this.imagePath && this.imagePath != '') {
+          assets[i].u = this.imagePath;
+        }
+        if (!assets[i].t || assets[i].t === 'seq') {
+          this.totalImages += 1;
+          this.images.push(this._createImageData(assets[i]));
+        } else if (assets[i].t === 3) {
+          this.totalFootages += 1;
+          this.images.push(this.createFootageData(assets[i]));
+        }
+      }
+    }
+  }
+
+  function setPath(path) {
+    this.path = path || '';
+  }
+
+  function setAssetsPath(path) {
+    this.assetsPath = path || '';
+  }
+
+  function getAsset(assetData) {
+    var i = 0;
+    var len = this.images.length;
+    while (i < len) {
+      if (this.images[i].assetData === assetData) {
+        return this.images[i].img;
+      }
+      i += 1;
+    }
+    return null;
+  }
+
+  function destroy() {
+    this.imagesLoadedCb = null;
+    this.images.length = 0;
+  }
+
+  function loadedImages() {
+    return this.totalImages === this.loadedAssets;
+  }
+
+  function loadedFootages() {
+    return this.totalFootages === this.loadedFootagesCount;
+  }
+
+  function setImageAssetDelegate(imageAssetDelegate) {
+    this._imageAssetDelegate = imageAssetDelegate;
+  }
+
+  function setCacheType(type, elementHelper, context, imagePath) {
+    this.context = context;
+    this.imagePath = imagePath;
+    if (type === 'svg') {
+      this._elementHelper = elementHelper;
+      this._createImageData = this.createImageData.bind(this);
+    } else {
+      this._createImageData = this.createImgData.bind(this);
+    }
+  }
+
+  function ImagePreloaderFactory() {
+    this._imageLoaded = imageLoaded.bind(this);
+    this._footageLoaded = footageLoaded.bind(this);
+    this._imageAssetDelegate = null;
+    this.testImageLoaded = testImageLoaded.bind(this);
+    this.createFootageData = createFootageData.bind(this);
+    this.assetsPath = '';
+    this.path = '';
+    this.totalImages = 0;
+    this.totalFootages = 0;
+    this.loadedAssets = 0;
+    this.loadedFootagesCount = 0;
+    this.imagesLoadedCb = null;
+    this.images = [];
+    this.context = null;
+    this.imagePath = '';
+  }
+
+  ImagePreloaderFactory.prototype = {
+    loadAssets: loadAssets,
+    setAssetsPath: setAssetsPath,
+    setPath: setPath,
+    loadedImages: loadedImages,
+    loadedFootages: loadedFootages,
+    destroy: destroy,
+    getAsset: getAsset,
+    createImgData: createImgData,
+    createImageData: createImageData,
+    imageLoaded: imageLoaded,
+    footageLoaded: footageLoaded,
+    setCacheType: setCacheType,
+    setImageAssetDelegate: setImageAssetDelegate,
+  };
+
+  return ImagePreloaderFactory;
+}());
+
+export default ImagePreloader;
+ÔrE•§version¨mappings¥names§sources®sourcesContentÜœ‘”    ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”  	 ‘”  
+ ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”    ‘”  ! ‘”  " ‘”  # ‘”  $ ‘”  % ‘”  & ‘”  ' ‘”  ( ‘”  ) ‘”  * ‘”  + ‘”  , ‘”  - ‘”  . ‘”  / ‘”  0 ‘”  1 ‘”  2 ‘”  3 ‘”  4 ‘”  5 ‘”  6 ‘”  7 ‘”  8 ‘”  9 ‘”  : ‘”  ; ‘”  < ‘”  = ‘”  > ‘”  ? ‘”  Ì@ ‘”  ÌA ‘”  ÌB ‘”  ÌC ‘”  ÌD ‘”  ÌE ‘”  ÌF ‘”  ÌG ‘”  ÌH ‘”  ÌI ‘”  ÌJ ‘”  ÌK ‘”  ÌL ‘”  ÌM ‘”  ÌN ‘”  ÌO ‘”  ÌP ‘”  ÌQ ‘”  ÌR ‘”  ÌS ‘”  ÌT ‘”  ÌU ‘”  ÌV ‘”  ÌW ‘”  ÌX ‘”  ÌY ‘”  ÌZ ‘”  Ì[ ‘”  Ì\ ‘”  Ì] ‘”  Ì^ ‘”  Ì_ ‘”  Ì` ‘”  Ìa ‘”  Ìb ‘”  Ìc ‘”  Ìd ‘”  Ìe ‘”  Ìf ‘”  Ìg ‘”  Ìh ‘”  Ìi ‘”  Ìj ‘”  Ìk ‘”  Ìl ‘”  Ìm ‘”  Ìn ‘”  Ìo ‘”  Ìp ‘”  Ìq ‘”  Ìr ‘”  Ìs ‘”  Ìt ‘”  Ìu ‘”  Ìv ‘”  Ìw ‘”  Ìx ‘”  Ìy ‘”  Ìz ‘”  Ì{ ‘”  Ì| ‘”  Ì} ‘”  Ì~ ‘”  Ì ‘”  Ì€ ‘”  Ì ‘”  Ì‚ ‘”  Ìƒ ‘”  Ì„ ‘”  Ì… ‘”  Ì† ‘”  Ì‡ ‘”  Ìˆ ‘”  Ì‰ ‘”  ÌŠ ‘”  Ì‹ ‘”  ÌŒ ‘”  Ì ‘”  Ì ‘”  Ì ‘”  Ì ‘”  Ì‘ ‘”  Ì’ ‘”  Ì“ ‘”  Ì” ‘”  Ì• ‘”  Ì– ‘”  Ì— ‘”  Ì˜ ‘”  Ì™ ‘”  Ìš ‘”  Ì› ‘”  Ìœ ‘”  Ì ‘”  Ì ‘”  ÌŸ ‘”  Ì  ‘”  Ì¡ ‘”  Ì¢ ‘”  Ì£ ‘”  Ì¤ ‘”  Ì¥ ‘”  Ì¦ ‘”  Ì§ ‘”  Ì¨ ‘”  Ì© ‘”  Ìª ‘”  Ì« ‘”  Ì¬ ‘”  Ì­ ‘”  Ì® ‘”  Ì¯ ‘”  Ì° ‘”  Ì± ‘”  Ì² ‘”  Ì³ ‘”  Ì´ ‘”  Ìµ ‘”  Ì¶ ‘”  Ì· ‘”  Ì¸ ‘”  Ì¹ ‘”  Ìº ‘”  Ì» ‘”  Ì¼ ‘”  Ì½ ‘”  Ì¾ ‘”  Ì¿ ‘”  ÌÀ ‘”  ÌÁ ‘”  ÌÂ ‘”  ÌÃ ‘”  ÌÄ ‘”  ÌÅ ‘”  ÌÆ ‘”  ÌÇ ‘”  ÌÈ ‘”  ÌÉ ‘”  ÌÊ ‘”  ÌË ‘”  ÌÌ ‘”  ÌÍ ‘”  ÌÎ ‘”  ÌÏ ‘”  ÌĞ ‘”  ÌÑ ‘”  ÌÒ ‘”  ÌÓ ‘”  ÌÔ ‘”  ÌÕ ‘”  ÌÖ ‘”  Ì× ‘”  ÌØ ‘”  ÌÙ ‘”  ÌÚ ‘”  ÌÛ ‘”  ÌÜ ‘”  Ìİ ‘”  ÌŞ ‘”  Ìß ‘”  Ìà ‘”  Ìá ‘”  Ìâ ‘”  Ìã ‘”  Ìä ‘”  Ìå ‘”  Ìæ ‘”  Ìç ‘”  Ìè ‘”  Ìé ‘”  Ìê ‘”  Ìë ‘”  Ìì ‘”  Ìí ‘”  Ìî ‘”  Ìï ‘”  Ìğ ‘”  Ìñ ‘”  Ìò ‘”  Ìó ‘”  Ìô ‘”  Ìõ ‘”  Ìö ‘”  Ì÷ ‘”  Ìø ‘”  Ìù ‘”  Ìú ‘”  Ìû ‘”  Ìü ‘”  Ìı ‘”  Ìş ‘”  Ìÿ ‘”  Í  ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í	 ‘”  Í
+ ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í  ‘”  Í! ‘”  Í" ‘”  Í# ‘”  Í$ ‘”  Í% ‘”  Í& ‘”  Í' ‘”  Í( ‘”  Í) ‘”  Í* ‘”  Í+ ‘”  Í, ‘”  Í- ‘”  Í. ‘”  Í/ ‘”  Í0 ‘”  Í1 ‘”  Í2 ‘”  Í3 ‘”  Í4 ‘”  Í5 ‘”  Í6 ‘”  Í7 ‘”  Í8 ‘”  Í9 ‘”  Í: ‘”  Í; ‘”  Í< ‘”  Í= ‘”  Í> ‘”  Í? ‘”  Í@ ‘”  ÍA ‘”  ÍB ‘”  ÍC ‘”  ÍD ‘”  ÍE ‘”  ÍF ‘”  ÍG ‘”  ÍH ‘”  ÍI ‘”  ÍJ ‘”  ÍK ‘”  ÍL ‘”  ÍM ‘”  ÍN ‘”  ÍO ‘”  ÍP ‘”  ÍQ ‘”  ÍR ‘”  ÍS ‘”  ÍT ‘”  ÍU ‘”  ÍV ‘”  ÍW ‘”  ÍX ‘”  ÍY ‘”  ÍZ ‘”  Í[ ‘”  Í\ ‘”  Í] ‘”  Í^ ‘”  Í_ ‘”  Í` ‘”  Ía ‘”  Íb ‘”  Íc ‘”  Íd ‘”  Íe ‘”  Íf ‘”  Íg ‘”  Íh ‘”  Íi ‘”  Íj ‘”  Ík ‘”  Íl ‘”  Ím ‘”  Ín ‘”  Ío ‘”  Íp ‘”  Íq ‘”  Ír ‘”  Ís ‘”  Ít ‘”  Íu ‘”  Ív ‘”  Íw ‘”  Íx ‘”  Íy ‘”  Íz ‘”  Í{ ‘”  Í| ‘”  Í} ‘”  Í~ ‘”  Í ‘”  Í€ ‘”  Í ‘”  Í‚ ‘”  Íƒ ‘”  Í„ ‘”  Í… ‘”  Í† ‘”  Í‡ ‘”  Íˆ ‘”  Í‰ ‘”  ÍŠ ‘”  Í‹ ‘”  ÍŒ ‘”  Í ‘”  Í ‘”  Í ‘”  Í ‘”  Í‘ ‘”  Í’ ‘”  Í“ ‘”  Í” ‘”  Í• ‘”  Í– ‘”  Í— ‘”  Í˜ ‘”  Í™ ‘”  Íš ‘Ù—C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\imagePreloader.js‘Ú0ƒimport { isSafari } from './common';
+import createNS from './helpers/svg_elements';
+import dataManager from './DataManager';
+import image from '@ohos.multimedia.image';
+import fs from '@ohos.file.fs';
+import {LogUtil} from './LogUtil'
+
+//ç±»å‹å®šä¹‰å‚è€ƒ https://lottiefiles.github.io/lottie-docs/assets/
+const SOURCE_BASE64 = /data:image\/([a-zA-Z0-9+-]+\/?);base64/;
+const TYPE_IMAGE_SOURCE_RAWFILE = 0
+const TYPE_IMAGE_SOURCE_BASE64 = 1
+
+const ImagePreloader = (function () {
+  var proxyImage = (function () {
+
+    // ä½¿ç”¨ç©ºå¯¹è±¡æ›¿ä»£ä¸æ”¯æŒåŠ¨æ€åˆ›å»ºçš„Canvasç»„ä»¶
+    return {  };
+  }());
+
+  function imageLoaded() {
+    this.loadedAssets += 1;
+    if (this.loadedAssets === this.totalImages && this.loadedFootagesCount === this.totalFootages) {
+      if (this.imagesLoadedCb) {
+        this.imagesLoadedCb(null);
+      }
+    }
+  }
+  function footageLoaded() {
+    this.loadedFootagesCount += 1;
+    if (this.loadedAssets === this.totalImages && this.loadedFootagesCount === this.totalFootages) {
+      if (this.imagesLoadedCb) {
+        this.imagesLoadedCb(null);
+      }
+    }
+  }
+
+  function getAssetsPath(assetData, assetsPath, originalPath) {
+    var path = '';
+    if (assetData.e) {
+      path = assetData.p;
+    } else if (assetsPath) {
+      var imagePath = assetData.p;
+      if (imagePath.indexOf('images/') !== -1) {
+        imagePath = imagePath.split('/')[1];
+      }
+      path = assetsPath + imagePath;
+    } else {
+      path = originalPath;
+      path += assetData.u ? assetData.u : '';
+      path += assetData.p;
+    }
+    return path;
+  }
+
+  function testImageLoaded(img) {
+    var _count = 0;
+    var intervalId = setInterval(function () {
+      var box = img.getBBox();
+      if (box.width || _count > 500) {
+        this._imageLoaded();
+        clearInterval(intervalId);
+      }
+      _count += 1;
+    }.bind(this), 50);
+  }
+
+  function generatePixelMapAndRefreshUI2(data, ob, callback) {
+    let image_source = null;
+    try {
+      image_source = image.createImageSource(data)
+      //piexlmapæ”¹æˆä¸å¯ç¼–è¾‘çŠ¶æ€ï¼Œä¼˜åŒ–å›¾å½¢å›¾åƒç«¯è¯»å–é€Ÿåº¦
+      let opts = {
+        editable: false,
+        desiredPixelFormat: image.PixelMapFormat.RGBA_8888
+      };
+      //åˆ›å»ºpixel_map
+      image_source?.createPixelMap(opts, (err, pixel_map) => {
+        if (!err) {
+          ob.img.pixel_map = pixel_map;
+          // æŠ½å–ä¸ºç‹¬ç«‹å‡½æ•°ï¼Œå‡å°‘ä¸€å±‚åµŒå¥—
+          handleImageDimensions(ob, () => {
+            callback?.();
+          });
+        } else {
+          callback();
+        }
+        image_source.release();
+      });
+    } catch (err) {
+      // æ•è· createImageSource çš„åŒæ­¥å¼‚å¸¸
+      LogUtil.error('image.createImageSource å¼‚å¸¸:', err);
+      if (image_source) {
+        image_source.release();
+      }
+      callback?.();
+    }
+  }
+
+  // ç‹¬ç«‹çš„å°ºå¯¸å¤„ç†å‡½æ•°
+  function handleImageDimensions(ob, callback) {
+    if (ob.assetData?.w && ob.assetData?.h) {
+      ob.img.width = Number(ob.assetData.w);
+      ob.img.height = Number(ob.assetData.h);
+      callback?.();
+      return;
+    }
+
+    ob.img.pixel_map?.getImageInfo()
+      .then((imageInfo) => {
+        ob.img.width = imageInfo.size.width;
+        ob.img.height = imageInfo.size.height;
+        callback?.();
+      })
+      .catch((err) => {
+        LogUtil.error('getImageInfo å¤±è´¥:', err);
+        callback?.();
+      });
+  }
+
+  function createImageData(assetData) {
+    var path = getAssetsPath(assetData, this.assetsPath, this.path);
+    var img = createNS('image');
+    if (isSafari) {
+      this.testImageLoaded(img);
+    } else {
+      img.addEventListener('load', this._imageLoaded, false);
+    }
+    img.addEventListener('error', function () {
+      ob.img = proxyImage;
+      this._imageLoaded();
+    }.bind(this), false);
+    img.setAttributeNS('http://www.w3.org/1999/xlink', 'href', path);
+    if (this._elementHelper.append) {
+      this._elementHelper.append(img);
+    } else {
+      this._elementHelper.appendChild(img);
+    }
+    var ob = {
+      img: img,
+      assetData: assetData,
+    };
+    return ob;
+  }
+
+  function createImgData(assetData) {
+    var path = getAssetsPath(assetData, this.assetsPath, this.path);
+    var context = this.context;
+    if (context == null) {
+      context = getContext();
+    }
+    //å› OpenHarmonyæ— æ³•é€šè¿‡createTagåˆ›å»ºhtmlä¸­çš„imgæ ‡ç­¾ï¼Œæ‰€ä»¥è¿™é‡Œæ„é€ ä¸€ä¸ªimgå¯¹è±¡ï¼ŒåŒè¿›æ·»åŠ å…¶ä½¿ç”¨åˆ°çš„addEventListeneræ–¹æ³•
+    var img = {
+      addEventListener: function (type, callback, flag) {
+        if (type === "load") {
+            if (this._imageAssetDelegate) {
+                this._imageAssetDelegate(path, (err, pixel_map) => {
+                  if (pixel_map == null) {
+                    //assetData.eå€¼æ˜¯ä¸å”¯ä¸€çš„å‚æ•°ï¼Œæ‰€ä»¥ç”±assetData.på€¼æ¥åˆ¤æ–­å›¾ç‰‡èµ„æºæ˜¯base64å›¾ç‰‡èµ„æºï¼Œè¿˜æ˜¯å¤–éƒ¨å›¾ç‰‡èµ„æº
+                    if (SOURCE_BASE64.test(assetData.p)) { //æ­£åˆ™è¡¨è¾¾å¼åˆ¤æ–­æ˜¯å¦å«æœ‰data:image/;base64å­—æ®µ
+                      readBase64(assetData, ob, callback); //base64å›¾ç‰‡
+                    } else { //rawfileèµ„æºå›¾ç‰‡
+                      readRawFile(context, assetData, ob, callback);
+                    }
+                  } else {
+                    ob.img.pixel_map = pixel_map;
+                    if (ob.assetData && ob.assetData.w && ob.assetData.h) {
+                      ob.img.width = ob.assetData.w;
+                      ob.img.height = ob.assetData.h;
+                      callback();
+                    } else {
+                      //è·å–è§£æå‡ºæ¥çš„pixel_mapçš„å®½ã€é«˜
+                      pixel_map.getImageInfo().then((image_info) => {
+                        ob.img.width = image_info.size.width;
+                        ob.img.height = image_info.size.height;
+                        callback();
+                      });
+                    }
+                  }
+                });
+                return;
+            }
+          //assetData.eå€¼æ˜¯ä¸å”¯ä¸€çš„å‚æ•°ï¼Œæ‰€ä»¥ç”±assetData.på€¼æ¥åˆ¤æ–­å›¾ç‰‡èµ„æºæ˜¯base64å›¾ç‰‡èµ„æºï¼Œè¿˜æ˜¯å¤–éƒ¨å›¾ç‰‡èµ„æº
+          if (SOURCE_BASE64.test(assetData.p)) { //æ­£åˆ™è¡¨è¾¾å¼åˆ¤æ–­æ˜¯å¦å«æœ‰data:image/;base64å­—æ®µ
+            readBase64(assetData, ob, callback); //base64å›¾ç‰‡
+          } else { //rawfileèµ„æºå›¾ç‰‡
+            readRawFile(context, assetData, ob, callback);
+          }
+        }
+      }.bind(this)
+    };
+    var ob = {
+      img: img,
+      assetData: assetData,
+    };
+    img.crossOrigin = 'anonymous';
+    img.addEventListener('load', this._imageLoaded, false);
+    img.addEventListener('error', function () {
+      ob.img = proxyImage;
+      this._imageLoaded();
+    }.bind(this), false);
+    img.src = path;
+    return ob;
+  }
+
+  function readBase64(assetData, ob, callback) {
+    //generatePixelMapAndRefreshUIçš„å…¥å‚obå¯èƒ½ä¸ºundefinedï¼Œæ‰€ä»¥è¿™é‡Œéœ€è¦æ¯éš”ä¸€æ®µæ—¶é—´æ£€æµ‹ä¸€ä¸‹obæ˜¯å¦å®ä¾‹åŒ–å¥½äº†
+    let task_id = setInterval(() => {
+      if (!ob) {
+        return
+      }
+      generatePixelMapAndRefreshUI2(assetData.p, ob, callback)
+      //å–æ¶ˆå¾ªç¯æ£€æµ‹
+      clearInterval(task_id)
+    }, 10)
+  }
+
+  function readRawFile(context, assetData, ob, callback) {
+    if (!context || !assetData || !ob) {
+      LogUtil.warn('readRawFile: å‚æ•°æ— æ•ˆ');
+      callback?.();
+      return;
+    }
+
+    const res = assetData.u + assetData.p;
+    const filePath = context.filesDir + '/' + res;
+    let file = null;
+
+    try {
+      const isExist = fs.accessSync(filePath);
+      if (isExist) {
+        // æŠ½å–ä¸ºç‹¬ç«‹å‡½æ•°ï¼Œæ·±åº¦é™ä½
+        readFromFileSystem(filePath, ob, callback);
+      } else {
+        // æŠ½å–ä¸ºç‹¬ç«‹å‡½æ•°ï¼Œæ·±åº¦é™ä½
+        readFromRawFile(context, res, ob, callback);
+      }
+    } catch (err) {
+      LogUtil.error('readRawFile æ‰§è¡Œå¼‚å¸¸:', err);
+      callback?.();
+    }
+  }
+
+  // ========== ç‹¬ç«‹çš„æ–‡ä»¶ç³»ç»Ÿè¯»å–å‡½æ•° ==========
+  function readFromFileSystem(filePath, ob, callback) {
+    let file = null;
+    try {
+      file = fs.openSync(filePath, fs.OpenMode.READ_ONLY);
+      const stat = fs.statSync(filePath);
+      const arrayBuffer = new ArrayBuffer(stat.size);
+
+      fs.read(file.fd, arrayBuffer, (err, readLen) => {
+        // æ·±åº¦ç°åœ¨åªæœ‰ 3 å±‚
+        if (!err && readLen > 0) {
+          generatePixelMapAndRefreshUI2(arrayBuffer, ob, callback);
+        } else {
+          LogUtil.warn('readFromFileSystem: è¯»å–å¤±è´¥', err);
+          callback?.();
+        }
+        try {
+          fs.closeSync(file);
+        } catch (_) {
+        }
+        file = null;
+      });
+    } catch (openErr) {
+      LogUtil.error('readFromFileSystem: æ‰“å¼€æ–‡ä»¶å¤±è´¥', openErr);
+      if (file) {
+        try {
+          fs.closeSync(file);
+        } catch (_) {
+        }
+        file = null;
+      }
+      callback?.();
+    }
+  }
+
+  // ========== ç‹¬ç«‹çš„ RawFile è¯»å–å‡½æ•° ==========
+  function readFromRawFile(context, res, ob, callback) {
+    context.resourceManager.getRawFileContent(res, (err, rawFileContent) => {
+      // æ·±åº¦ç°åœ¨åªæœ‰ 3 å±‚
+      if (!err && rawFileContent) {
+        generatePixelMapAndRefreshUI2(rawFileContent.buffer, ob, callback);
+      } else {
+        LogUtil.warn('readFromRawFile: è·å–å¤±è´¥', err);
+        callback?.();
+      }
+    });
+  }
+
+  function createFootageData(data) {
+    var ob = {
+      assetData: data,
+    };
+    var path = getAssetsPath(data, this.assetsPath, this.path);
+    dataManager.loadData(path, function (footageData) {
+      ob.img = footageData;
+      this._footageLoaded();
+    }.bind(this), function () {
+      ob.img = {};
+      this._footageLoaded();
+    }.bind(this));
+    return ob;
+  }
+
+  function loadAssets(assets, cb) {
+    this.imagesLoadedCb = cb;
+    var i;
+    var len = assets.length;
+    for (i = 0; i < len; i += 1) {
+      if (!assets[i].layers) {
+        if (this.imagePath && this.imagePath != '') {
+          assets[i].u = this.imagePath;
+        }
+        if (!assets[i].t || assets[i].t === 'seq') {
+          this.totalImages += 1;
+          this.images.push(this._createImageData(assets[i]));
+        } else if (assets[i].t === 3) {
+          this.totalFootages += 1;
+          this.images.push(this.createFootageData(assets[i]));
+        }
+      }
+    }
+  }
+
+  function setPath(path) {
+    this.path = path || '';
+  }
+
+  function setAssetsPath(path) {
+    this.assetsPath = path || '';
+  }
+
+  function getAsset(assetData) {
+    var i = 0;
+    var len = this.images.length;
+    while (i < len) {
+      if (this.images[i].assetData === assetData) {
+        return this.images[i].img;
+      }
+      i += 1;
+    }
+    return null;
+  }
+
+  function destroy() {
+    this.imagesLoadedCb = null;
+    this.images.length = 0;
+  }
+
+  function loadedImages() {
+    return this.totalImages === this.loadedAssets;
+  }
+
+  function loadedFootages() {
+    return this.totalFootages === this.loadedFootagesCount;
+  }
+
+  function setImageAssetDelegate(imageAssetDelegate) {
+    this._imageAssetDelegate = imageAssetDelegate;
+  }
+
+  function setCacheType(type, elementHelper, context, imagePath) {
+    this.context = context;
+    this.imagePath = imagePath;
+    if (type === 'svg') {
+      this._elementHelper = elementHelper;
+      this._createImageData = this.createImageData.bind(this);
+    } else {
+      this._createImageData = this.createImgData.bind(this);
+    }
+  }
+
+  function ImagePreloaderFactory() {
+    this._imageLoaded = imageLoaded.bind(this);
+    this._footageLoaded = footageLoaded.bind(this);
+    this._imageAssetDelegate = null;
+    this.testImageLoaded = testImageLoaded.bind(this);
+    this.createFootageData = createFootageData.bind(this);
+    this.assetsPath = '';
+    this.path = '';
+    this.totalImages = 0;
+    this.totalFootages = 0;
+    this.loadedAssets = 0;
+    this.loadedFootagesCount = 0;
+    this.imagesLoadedCb = null;
+    this.images = [];
+    this.context = null;
+    this.imagePath = '';
+  }
+
+  ImagePreloaderFactory.prototype = {
+    loadAssets: loadAssets,
+    setAssetsPath: setAssetsPath,
+    setPath: setPath,
+    loadedImages: loadedImages,
+    loadedFootages: loadedFootages,
+    destroy: destroy,
+    getAsset: getAsset,
+    createImgData: createImgData,
+    createImageData: createImageData,
+    imageLoaded: imageLoaded,
+    footageLoaded: footageLoaded,
+    setCacheType: setCacheType,
+    setImageAssetDelegate: setImageAssetDelegate,
+  };
+
+  return ImagePreloaderFactory;
+}());
+
+export default ImagePreloader;
+ÔrF–¶@ohos.multimedia.image­@ohos.file.fs¨./common¶./helpers/svg_elements©./LogUtil­./DataManagerÔrG—ªassertions¨external¢id¤meta±moduleSideEffectsªresolvedByµsyntheticNamedExportsAÃÙ‡ hvigor_ignore_C:_workspace_env_devecostudio_5.0_devEcoStudio_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.multimedia.image.d.tsAÃªoh-resolveÂGAÃÙ~ hvigor_ignore_C:_workspace_env_devecostudio_5.0_devEcoStudio_DevEco Studio_sdk_default_openharmony_ets_api_@ohos.file.fs.d.tsAÃªoh-resolveÂGAÂÙC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\common.jsAÃªoh-resolveÂGAÂÙC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\helpers\svg_elements.jsAÃªoh-resolveÂGAÂÙC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\LogUtil.jsAÃªoh-resolveÂGAÂÙ”C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\oh_modules\.ohpm\@ohos+lottie@2.0.38\oh_modules\@ohos\lottie\src\main\js\utils\DataManager.jsAÃªoh-resolveÂ‘ÔrH’§missing¦pluginÃ¦genAbcÂÔ  ÔrI”²dynamicImportCache¹exportAllDeclarationCache»exportNamedDeclarationCache«importCache–ÔrJ•¤type¥start£endªspecifiers¦source±ImportDeclaration $‘ÔrK•¤type¥start£end¨imported¥local¯ImportSpecifier	ÔrL”¤type¥start£end¤nameªIdentifier	¨isSafariLªIdentifier	¨isSafariÔrM•¤type¥start£end¥value£raw§Literal#¨./commonª'./common'J±ImportDeclaration%ÌS‘ÔrN”¤type¥start£end¥local¶ImportDefaultSpecifier,4LªIdentifier,4¨createNSM§Literal:ÌR¶./helpers/svg_elements¸'./helpers/svg_elements'J±ImportDeclarationÌTÌ|‘N¶ImportDefaultSpecifierÌ[ÌfLªIdentifierÌ[Ìf«dataManagerM§LiteralÌlÌ{­./DataManager¯'./DataManager'J±ImportDeclarationÌ}Ì¨‘N¶ImportDefaultSpecifierÌ„Ì‰LªIdentifierÌ„Ì‰¥imageM§LiteralÌÌ§¶@ohos.multimedia.image¸'@ohos.multimedia.image'J±ImportDeclarationÌ©ÌÈ‘N¶ImportDefaultSpecifierÌ°Ì²LªIdentifierÌ°Ì²¢fsM§LiteralÌ¸ÌÇ­@ohos.file.fs¯'@ohos.file.fs'J±ImportDeclarationÌÉÌê‘K¯ImportSpecifierÌÑÌØLªIdentifierÌÑÌØ§LogUtilLªIdentifierÌÑÌØ§LogUtilM§LiteralÌßÌê©./LogUtil«'./LogUtil'
