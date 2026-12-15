@@ -1,0 +1,388 @@
+Ôr@Ÿªassertions¤code´customTransformCache¬dependencies¢id¤meta±moduleSideEffects¬originalCode±originalSourcemap«resolvedIds®sourcemapChainµsyntheticNamedExportsµtransformDependencies®transformFiles¨cacheAstÔrAÚ1ùif (!("finalizeConstruction" in ViewPU.prototype)) {
+    Reflect.set(ViewPU.prototype, "finalizeConstruction", () => { });
+}
+/**
+ * ============================================================================
+ * åº”ç”¨ä¸»å®¹å™¨ï¼šå·¦å³æ»‘åŠ¨åˆ‡æ¢ã€ŒåŠ¨ç”»ã€ã€Œéœ‡åŠ¨æµ‹è¯•ã€ã€Œå‘¼å™œè”åŠ¨ã€ã€Œé—¹é’Ÿè°ƒç ”ã€å››ä¸ªé¡µé¢
+ * ============================================================================
+ * ä¸ºä»€ä¹ˆè¦æœ‰è¿™ä¸ªé¡µé¢ï¼š
+ *   Swiper åªèƒ½åœ¨åŒä¸€ä¸ªé¡µé¢å†…åˆ‡æ¢å­ç»„ä»¶ï¼Œè€Œ @Entry é¡µé¢ä¸èƒ½å½“å­ç»„ä»¶å¼•ç”¨ï¼Œ
+ *   æ‰€ä»¥æŠŠå„é¡µçš„å†…å®¹éƒ½åšæˆæ™®é€š @Componentï¼š
+ *     - PetAnimLab       åŸ pages/Index çš„å†…å®¹ï¼Œç•Œé¢å’ŒåŠŸèƒ½å®Œå…¨ä¸å˜
+ *     - VibrationProbe   éœ‡åŠ¨æµ‹è¯•ï¼ˆè°ƒç ”æ¢é’ˆï¼‰
+ *     - PetPurrLab       å‘¼å™œè”åŠ¨å®è·µï¼ˆç¡çŒ«åŠ¨ç”» + æŒ¯åŠ¨ + å£°éŸ³ï¼ŒF8ï¼‰
+ *     - AlarmProbe       é—¹é’Ÿè°ƒç ” M1ï¼ˆèƒ½åŠ›æ¢æµ‹ï¼Œè§ é—¹é’Ÿ.mdï¼‰
+ *
+ * åœ†å±é€‚é…ï¼ˆé‡è¦ï¼‰ï¼š
+ *   æ‰‹è¡¨æ˜¯åœ†å½¢å±å¹•ï¼ˆçº¦ 233vp ç›´å¾„ï¼‰ï¼Œé¡¶éƒ¨å·¦å³æ˜¯å¼§çº¿ï¼Œå¯ç”¨å®½åº¦éš y å¢å¤§è€Œå˜å®½ã€‚
+ *   é¡µç­¾å¦‚æœè´´ç€ yâ‰ˆ0 æ‘†æ”¾ï¼Œåœ†å¼§ä¼šæŠŠä¸¤ç«¯æ–‡å­—è£æ‰ç”šè‡³å…¨çœ‹ä¸è§ï¼›
+ *   å› æ­¤é¡µç­¾è¡Œæ•´ä½“ä¸‹ç§»åˆ° yâ‰ˆ30vpï¼ˆæ­¤å¤„å¼¦å®½å¤Ÿæ”¾ 4 ä¸ªèƒ¶å›Šé¡µç­¾ï¼‰ï¼Œå¹¶ä¿æŒç´§å‡‘å­—å·ã€‚
+ *
+ * é¡¶éƒ¨å°å­—åªæ˜¯é¡µç­¾æŒ‡ç¤ºï¼ˆä¹Ÿå¯ä»¥ç‚¹ï¼Œç‚¹ä¸€ä¸‹ç­‰äºæ»‘è¿‡å»ï¼‰ã€‚
+ */
+import { AlarmProbe } from '../component/AlarmProbe';
+import { PetAnimLab } from '../component/PetAnimLab';
+import { PetPurrLab } from '../component/PetPurrLab';
+import { VibrationProbe } from '../component/VibrationProbe';
+class HomeSwiper extends ViewPU {
+    constructor(parent, params, __localStorage, elmtId = -1, paramsLambda = undefined, extraInfo) {
+        super(parent, __localStorage, elmtId, extraInfo);
+        if (typeof paramsLambda === "function") {
+            this.paramsGenerator_ = paramsLambda;
+        }
+        this.controller = new SwiperController();
+        this.__current = new ObservedPropertySimplePU(0, this, "current");
+        this.setInitiallyProvidedValue(params);
+        this.finalizeConstruction();
+    }
+    setInitiallyProvidedValue(params) {
+        if (params.controller !== undefined) {
+            this.controller = params.controller;
+        }
+        if (params.current !== undefined) {
+            this.current = params.current;
+        }
+    }
+    updateStateVars(params) {
+    }
+    purgeVariableDependenciesOnElmtId(rmElmtId) {
+        this.__current.purgeDependencyOnElmtId(rmElmtId);
+    }
+    aboutToBeDeleted() {
+        this.__current.aboutToBeDeleted();
+        SubscriberManager.Get().delete(this.id__());
+        this.aboutToBeDeletedInternal();
+    }
+    get current() {
+        return this.__current.get();
+    }
+    set current(newValue) {
+        this.__current.set(newValue);
+    }
+    initialRender() {
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Column.create();
+            Column.width('100%');
+            Column.height('100%');
+            Column.backgroundColor(Color.White);
+            Column.padding({ top: 30 });
+        }, Column);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            // ---------- é¡µç­¾ï¼šç´§å‡‘èƒ¶å›Šï¼Œæ•´è¡Œå±…ä¸­ï¼Œä½äºåœ†å±å¼§çº¿å†…çš„å®‰å…¨å¼¦å®½åŒº ----------
+            Row.create({ space: 2 });
+            // ---------- é¡µç­¾ï¼šç´§å‡‘èƒ¶å›Šï¼Œæ•´è¡Œå±…ä¸­ï¼Œä½äºåœ†å±å¼§çº¿å†…çš„å®‰å…¨å¼¦å®½åŒº ----------
+            Row.width('100%');
+            // ---------- é¡µç­¾ï¼šç´§å‡‘èƒ¶å›Šï¼Œæ•´è¡Œå±…ä¸­ï¼Œä½äºåœ†å±å¼§çº¿å†…çš„å®‰å…¨å¼¦å®½åŒº ----------
+            Row.justifyContent(FlexAlign.Center);
+            // ---------- é¡µç­¾ï¼šç´§å‡‘èƒ¶å›Šï¼Œæ•´è¡Œå±…ä¸­ï¼Œä½äºåœ†å±å¼§çº¿å†…çš„å®‰å…¨å¼¦å®½åŒº ----------
+            Row.padding({ top: 2, bottom: 2 });
+        }, Row);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create('åŠ¨ç”»');
+            Text.fontSize(10);
+            Text.fontWeight(this.current === 0 ? FontWeight.Medium : FontWeight.Regular);
+            Text.fontColor(this.current === 0 ? '#0A59F7' : '#888888');
+            Text.textAlign(TextAlign.Center);
+            Text.height(24);
+            Text.padding({ left: 6, right: 6 });
+            Text.borderRadius(12);
+            Text.backgroundColor(this.current === 0 ? '#E8F0FE' : Color.Transparent);
+            Text.onClick(() => {
+                this.controller.changeIndex(0);
+            });
+        }, Text);
+        Text.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create('éœ‡åŠ¨');
+            Text.fontSize(10);
+            Text.fontWeight(this.current === 1 ? FontWeight.Medium : FontWeight.Regular);
+            Text.fontColor(this.current === 1 ? '#0A59F7' : '#888888');
+            Text.textAlign(TextAlign.Center);
+            Text.height(24);
+            Text.padding({ left: 6, right: 6 });
+            Text.borderRadius(12);
+            Text.backgroundColor(this.current === 1 ? '#E8F0FE' : Color.Transparent);
+            Text.onClick(() => {
+                this.controller.changeIndex(1);
+            });
+        }, Text);
+        Text.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create('å‘¼å™œ');
+            Text.fontSize(10);
+            Text.fontWeight(this.current === 2 ? FontWeight.Medium : FontWeight.Regular);
+            Text.fontColor(this.current === 2 ? '#0A59F7' : '#888888');
+            Text.textAlign(TextAlign.Center);
+            Text.height(24);
+            Text.padding({ left: 6, right: 6 });
+            Text.borderRadius(12);
+            Text.backgroundColor(this.current === 2 ? '#E8F0FE' : Color.Transparent);
+            Text.onClick(() => {
+                this.controller.changeIndex(2);
+            });
+        }, Text);
+        Text.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create('é—¹é’Ÿ');
+            Text.fontSize(10);
+            Text.fontWeight(this.current === 3 ? FontWeight.Medium : FontWeight.Regular);
+            Text.fontColor(this.current === 3 ? '#0A59F7' : '#888888');
+            Text.textAlign(TextAlign.Center);
+            Text.height(24);
+            Text.padding({ left: 6, right: 6 });
+            Text.borderRadius(12);
+            Text.backgroundColor(this.current === 3 ? '#E8F0FE' : Color.Transparent);
+            Text.onClick(() => {
+                this.controller.changeIndex(3);
+            });
+        }, Text);
+        Text.pop();
+        // ---------- é¡µç­¾ï¼šç´§å‡‘èƒ¶å›Šï¼Œæ•´è¡Œå±…ä¸­ï¼Œä½äºåœ†å±å¼§çº¿å†…çš„å®‰å…¨å¼¦å®½åŒº ----------
+        Row.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            // ---------- æ»‘åŠ¨åŒº ----------
+            // Swiper é»˜è®¤æ”¯æŒæ‰‹åŠ¿å·¦å³æ»‘åŠ¨ï¼›loop(false) é¿å…é¦–é¡µå¯ä»¥å‘å·¦æ»‘åˆ°éœ‡åŠ¨é¡µçš„å¾ªç¯é”™è§‰
+            Swiper.create(this.controller);
+            // ---------- æ»‘åŠ¨åŒº ----------
+            // Swiper é»˜è®¤æ”¯æŒæ‰‹åŠ¿å·¦å³æ»‘åŠ¨ï¼›loop(false) é¿å…é¦–é¡µå¯ä»¥å‘å·¦æ»‘åˆ°éœ‡åŠ¨é¡µçš„å¾ªç¯é”™è§‰
+            Swiper.loop(false);
+            // ---------- æ»‘åŠ¨åŒº ----------
+            // Swiper é»˜è®¤æ”¯æŒæ‰‹åŠ¿å·¦å³æ»‘åŠ¨ï¼›loop(false) é¿å…é¦–é¡µå¯ä»¥å‘å·¦æ»‘åˆ°éœ‡åŠ¨é¡µçš„å¾ªç¯é”™è§‰
+            Swiper.indicator(false);
+            // ---------- æ»‘åŠ¨åŒº ----------
+            // Swiper é»˜è®¤æ”¯æŒæ‰‹åŠ¿å·¦å³æ»‘åŠ¨ï¼›loop(false) é¿å…é¦–é¡µå¯ä»¥å‘å·¦æ»‘åˆ°éœ‡åŠ¨é¡µçš„å¾ªç¯é”™è§‰
+            Swiper.duration(200);
+            // ---------- æ»‘åŠ¨åŒº ----------
+            // Swiper é»˜è®¤æ”¯æŒæ‰‹åŠ¿å·¦å³æ»‘åŠ¨ï¼›loop(false) é¿å…é¦–é¡µå¯ä»¥å‘å·¦æ»‘åˆ°éœ‡åŠ¨é¡µçš„å¾ªç¯é”™è§‰
+            Swiper.onChange((index) => {
+                this.current = index;
+            });
+            // ---------- æ»‘åŠ¨åŒº ----------
+            // Swiper é»˜è®¤æ”¯æŒæ‰‹åŠ¿å·¦å³æ»‘åŠ¨ï¼›loop(false) é¿å…é¦–é¡µå¯ä»¥å‘å·¦æ»‘åˆ°éœ‡åŠ¨é¡µçš„å¾ªç¯é”™è§‰
+            Swiper.layoutWeight(1);
+            // ---------- æ»‘åŠ¨åŒº ----------
+            // Swiper é»˜è®¤æ”¯æŒæ‰‹åŠ¿å·¦å³æ»‘åŠ¨ï¼›loop(false) é¿å…é¦–é¡µå¯ä»¥å‘å·¦æ»‘åˆ°éœ‡åŠ¨é¡µçš„å¾ªç¯é”™è§‰
+            Swiper.padding({ bottom: 8 });
+        }, Swiper);
+        {
+            this.observeComponentCreation2((elmtId, isInitialRender) => {
+                if (isInitialRender) {
+                    let componentCall = new 
+                    // activeï¼šä¸å¯è§çš„é¡µé¢æš‚åœ Lottie / åœæ­¢å‘¼å™œ / åœæ­¢ F9 é•¿è·‘ï¼Œé¿å…åå°åŠ¨ç”»ã€æŒ¯åŠ¨å’Œå£°éŸ³æ±¡æŸ“æµ‹è¯•
+                    PetAnimLab(this, { active: this.current === 0 }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/pages/HomeSwiper.ets", line: 96, col: 9 });
+                    ViewPU.create(componentCall);
+                    let paramsLambda = () => {
+                        return {
+                            active: this.current === 0
+                        };
+                    };
+                    componentCall.paramsGenerator_ = paramsLambda;
+                }
+                else {
+                    this.updateStateVarsOfChildByElmtId(elmtId, {
+                        active: this.current === 0
+                    });
+                }
+            }, { name: "PetAnimLab" });
+        }
+        {
+            this.observeComponentCreation2((elmtId, isInitialRender) => {
+                if (isInitialRender) {
+                    let componentCall = new VibrationProbe(this, { active: this.current === 1 }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/pages/HomeSwiper.ets", line: 97, col: 9 });
+                    ViewPU.create(componentCall);
+                    let paramsLambda = () => {
+                        return {
+                            active: this.current === 1
+                        };
+                    };
+                    componentCall.paramsGenerator_ = paramsLambda;
+                }
+                else {
+                    this.updateStateVarsOfChildByElmtId(elmtId, {
+                        active: this.current === 1
+                    });
+                }
+            }, { name: "VibrationProbe" });
+        }
+        {
+            this.observeComponentCreation2((elmtId, isInitialRender) => {
+                if (isInitialRender) {
+                    let componentCall = new PetPurrLab(this, { active: this.current === 2 }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/pages/HomeSwiper.ets", line: 98, col: 9 });
+                    ViewPU.create(componentCall);
+                    let paramsLambda = () => {
+                        return {
+                            active: this.current === 2
+                        };
+                    };
+                    componentCall.paramsGenerator_ = paramsLambda;
+                }
+                else {
+                    this.updateStateVarsOfChildByElmtId(elmtId, {
+                        active: this.current === 2
+                    });
+                }
+            }, { name: "PetPurrLab" });
+        }
+        {
+            this.observeComponentCreation2((elmtId, isInitialRender) => {
+                if (isInitialRender) {
+                    let componentCall = new AlarmProbe(this, { active: this.current === 3 }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/pages/HomeSwiper.ets", line: 99, col: 9 });
+                    ViewPU.create(componentCall);
+                    let paramsLambda = () => {
+                        return {
+                            active: this.current === 3
+                        };
+                    };
+                    componentCall.paramsGenerator_ = paramsLambda;
+                }
+                else {
+                    this.updateStateVarsOfChildByElmtId(elmtId, {
+                        active: this.current === 3
+                    });
+                }
+            }, { name: "AlarmProbe" });
+        }
+        // ---------- æ»‘åŠ¨åŒº ----------
+        // Swiper é»˜è®¤æ”¯æŒæ‰‹åŠ¿å·¦å³æ»‘åŠ¨ï¼›loop(false) é¿å…é¦–é¡µå¯ä»¥å‘å·¦æ»‘åˆ°éœ‡åŠ¨é¡µçš„å¾ªç¯é”™è§‰
+        Swiper.pop();
+        Column.pop();
+    }
+    rerender() {
+        this.updateDirtyElements();
+    }
+    static getEntryName() {
+        return "HomeSwiper";
+    }
+}
+registerNamedRoute(() => new HomeSwiper(undefined, {}), "", { bundleName: "com.example.lottiepetverb", moduleName: "entry", pagePath: "pages/HomeSwiper", pageFullPath: "entry/src/main/ets/pages/HomeSwiper", integratedHsp: "false", moduleType: "followWithHap" });
+//# sourceMappingURL=HomeSwiper.js.mapÂ”ÙbC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\entry\src\main\ets\component\AlarmProbe.etsÙbC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\entry\src\main\ets\component\PetAnimLab.etsÙbC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\entry\src\main\ets\component\PetPurrLab.etsÙfC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\entry\src\main\ets\component\VibrationProbe.etsÙ^C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\entry\src\main\ets\pages\HomeSwiper.etsÔrBšªmoduleName±isLocalDependency¯isNodeEntryFile§pkgPath±belongProjectPath§pkgNameªpkgVersion±dependencyPkgInfo°belongModulePath¬shouldEmitJs¥entryÃÂÙ<C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\entryÙ6C:\workspace\project\HarmonyOS_Project\lottie_pet_verb¥entry¥1.0.0Ô  Ù<C:\workspace\project\HarmonyOS_Project\lottie_pet_verb\entryÃÃÚ$/**
+ * ============================================================================
+ * åº”ç”¨ä¸»å®¹å™¨ï¼šå·¦å³æ»‘åŠ¨åˆ‡æ¢ã€ŒåŠ¨ç”»ã€ã€Œéœ‡åŠ¨æµ‹è¯•ã€ã€Œå‘¼å™œè”åŠ¨ã€ã€Œé—¹é’Ÿè°ƒç ”ã€å››ä¸ªé¡µé¢
+ * ============================================================================
+ * ä¸ºä»€ä¹ˆè¦æœ‰è¿™ä¸ªé¡µé¢ï¼š
+ *   Swiper åªèƒ½åœ¨åŒä¸€ä¸ªé¡µé¢å†…åˆ‡æ¢å­ç»„ä»¶ï¼Œè€Œ @Entry é¡µé¢ä¸èƒ½å½“å­ç»„ä»¶å¼•ç”¨ï¼Œ
+ *   æ‰€ä»¥æŠŠå„é¡µçš„å†…å®¹éƒ½åšæˆæ™®é€š @Componentï¼š
+ *     - PetAnimLab       åŸ pages/Index çš„å†…å®¹ï¼Œç•Œé¢å’ŒåŠŸèƒ½å®Œå…¨ä¸å˜
+ *     - VibrationProbe   éœ‡åŠ¨æµ‹è¯•ï¼ˆè°ƒç ”æ¢é’ˆï¼‰
+ *     - PetPurrLab       å‘¼å™œè”åŠ¨å®è·µï¼ˆç¡çŒ«åŠ¨ç”» + æŒ¯åŠ¨ + å£°éŸ³ï¼ŒF8ï¼‰
+ *     - AlarmProbe       é—¹é’Ÿè°ƒç ” M1ï¼ˆèƒ½åŠ›æ¢æµ‹ï¼Œè§ é—¹é’Ÿ.mdï¼‰
+ *
+ * åœ†å±é€‚é…ï¼ˆé‡è¦ï¼‰ï¼š
+ *   æ‰‹è¡¨æ˜¯åœ†å½¢å±å¹•ï¼ˆçº¦ 233vp ç›´å¾„ï¼‰ï¼Œé¡¶éƒ¨å·¦å³æ˜¯å¼§çº¿ï¼Œå¯ç”¨å®½åº¦éš y å¢å¤§è€Œå˜å®½ã€‚
+ *   é¡µç­¾å¦‚æœè´´ç€ yâ‰ˆ0 æ‘†æ”¾ï¼Œåœ†å¼§ä¼šæŠŠä¸¤ç«¯æ–‡å­—è£æ‰ç”šè‡³å…¨çœ‹ä¸è§ï¼›
+ *   å› æ­¤é¡µç­¾è¡Œæ•´ä½“ä¸‹ç§»åˆ° yâ‰ˆ30vpï¼ˆæ­¤å¤„å¼¦å®½å¤Ÿæ”¾ 4 ä¸ªèƒ¶å›Šé¡µç­¾ï¼‰ï¼Œå¹¶ä¿æŒç´§å‡‘å­—å·ã€‚
+ *
+ * é¡¶éƒ¨å°å­—åªæ˜¯é¡µç­¾æŒ‡ç¤ºï¼ˆä¹Ÿå¯ä»¥ç‚¹ï¼Œç‚¹ä¸€ä¸‹ç­‰äºæ»‘è¿‡å»ï¼‰ã€‚
+ */
+import { AlarmProbe } from '../component/AlarmProbe';
+import { PetAnimLab } from '../component/PetAnimLab';
+import { PetPurrLab } from '../component/PetPurrLab';
+import { VibrationProbe } from '../component/VibrationProbe';
+
+@Entry
+@Component
+struct HomeSwiper {
+  private controller: SwiperController = new SwiperController();
+  /** å½“å‰é¡µï¼š0 = åŠ¨ç”»ï¼Œ1 = éœ‡åŠ¨ï¼Œ2 = å‘¼å™œï¼Œ3 = é—¹é’Ÿ */
+  @State private current: number = 0;
+
+  build() {
+    Column() {
+      // ---------- é¡µç­¾ï¼šç´§å‡‘èƒ¶å›Šï¼Œæ•´è¡Œå±…ä¸­ï¼Œä½äºåœ†å±å¼§çº¿å†…çš„å®‰å…¨å¼¦å®½åŒº ----------
+      Row({ space: 2 }) {
+        Text('åŠ¨ç”»')
+          .fontSize(10)
+          .fontWeight(this.current === 0 ? FontWeight.Medium : FontWeight.Regular)
+          .fontColor(this.current === 0 ? '#0A59F7' : '#888888')
+          .textAlign(TextAlign.Center)
+          .height(24)
+          .padding({ left: 6, right: 6 })
+          .borderRadius(12)
+          .backgroundColor(this.current === 0 ? '#E8F0FE' : Color.Transparent)
+          .onClick((): void => {
+            this.controller.changeIndex(0);
+          })
+
+        Text('éœ‡åŠ¨')
+          .fontSize(10)
+          .fontWeight(this.current === 1 ? FontWeight.Medium : FontWeight.Regular)
+          .fontColor(this.current === 1 ? '#0A59F7' : '#888888')
+          .textAlign(TextAlign.Center)
+          .height(24)
+          .padding({ left: 6, right: 6 })
+          .borderRadius(12)
+          .backgroundColor(this.current === 1 ? '#E8F0FE' : Color.Transparent)
+          .onClick((): void => {
+            this.controller.changeIndex(1);
+          })
+
+        Text('å‘¼å™œ')
+          .fontSize(10)
+          .fontWeight(this.current === 2 ? FontWeight.Medium : FontWeight.Regular)
+          .fontColor(this.current === 2 ? '#0A59F7' : '#888888')
+          .textAlign(TextAlign.Center)
+          .height(24)
+          .padding({ left: 6, right: 6 })
+          .borderRadius(12)
+          .backgroundColor(this.current === 2 ? '#E8F0FE' : Color.Transparent)
+          .onClick((): void => {
+            this.controller.changeIndex(2);
+          })
+
+        Text('é—¹é’Ÿ')
+          .fontSize(10)
+          .fontWeight(this.current === 3 ? FontWeight.Medium : FontWeight.Regular)
+          .fontColor(this.current === 3 ? '#0A59F7' : '#888888')
+          .textAlign(TextAlign.Center)
+          .height(24)
+          .padding({ left: 6, right: 6 })
+          .borderRadius(12)
+          .backgroundColor(this.current === 3 ? '#E8F0FE' : Color.Transparent)
+          .onClick((): void => {
+            this.controller.changeIndex(3);
+          })
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.Center)
+      .padding({ top: 2, bottom: 2 })
+
+      // ---------- æ»‘åŠ¨åŒº ----------
+      // Swiper é»˜è®¤æ”¯æŒæ‰‹åŠ¿å·¦å³æ»‘åŠ¨ï¼›loop(false) é¿å…é¦–é¡µå¯ä»¥å‘å·¦æ»‘åˆ°éœ‡åŠ¨é¡µçš„å¾ªç¯é”™è§‰
+      Swiper(this.controller) {
+        // activeï¼šä¸å¯è§çš„é¡µé¢æš‚åœ Lottie / åœæ­¢å‘¼å™œ / åœæ­¢ F9 é•¿è·‘ï¼Œé¿å…åå°åŠ¨ç”»ã€æŒ¯åŠ¨å’Œå£°éŸ³æ±¡æŸ“æµ‹è¯•
+        PetAnimLab({ active: this.current === 0 })
+        VibrationProbe({ active: this.current === 1 })
+        PetPurrLab({ active: this.current === 2 })
+        AlarmProbe({ active: this.current === 3 })
+      }
+      .loop(false)
+      .indicator(false)
+      .duration(200)
+      .onChange((index: number): void => {
+        this.current = index;
+      })
+      .layoutWeight(1)
+      // åº•éƒ¨é¿å¼€åœ†å±ä¸‹æ–¹å¼§çº¿
+      .padding({ bottom: 8 })
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(Color.White)
+    // åœ†å±é¡¶éƒ¨ç•™ç™½ï¼šé¿å¼€åœ†å½¢å±å¹•ä¸Šæ–¹å¼§çº¿ï¼›é¡µç­¾ä¸‹ç§»åˆ°å¼¦å®½è¶³å¤Ÿçš„ä½ç½®
+    .padding({ top: 30 })
+  }
+}
+ÀÔrC”·../component/AlarmProbe·../component/PetPurrLab·../component/PetAnimLab»../component/VibrationProbeÔrD—ªassertions¨external¢id¤meta±moduleSideEffectsªresolvedByµsyntheticNamedExportsAÂÙbC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\entry\src\main\ets\component\AlarmProbe.etsAÃªoh-resolveÂDAÂÙbC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\entry\src\main\ets\component\PetPurrLab.etsAÃªoh-resolveÂDAÂÙbC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\entry\src\main\ets\component\PetAnimLab.etsAÃªoh-resolveÂDAÂÙfC:\workspace\project\HarmonyOS_Project\lottie_pet_verb\entry\src\main\ets\component\VibrationProbe.etsAÃªoh-resolveÂ“ÔrE–§version¤fileªsourceRoot§sources¥names¨mappings­HomeSwiper.js ‘®HomeSwiper.etsÜ ù‘”    ‘” ˜”   ” ”	 	” ” ” ”4 4”5 5˜”   ” ”	 	” ” ” ”4 4”5 5˜”   ” ”	 	” ” ” ”4 4”5 5˜”   ” ”	 	” ” ” ”< <”= =’” ” ‘”  ”” )” -”. =”0 ?’”6 #”7 $‘” =’” ” ’” ” ‘” ’”  ”  
+–”  ”  
+” Ìn” Ìn
+” Ìn” Ìn–”  ”  
+” Ìo” Ìo” Ìo”  Ìo˜”  ”  
+” Ìp”" Ìp”# Ìp”( Ìp”) Ìp”. Ìp š”  ”  
+” Ìr” Ìr” Ìr” Ìr”  Ìr”" Ìr”$ Ìr”& Ìr’” !”? !9˜” "” "	” "
+” "” "”  "”! "”# "’” !”? !9–” "” "	” ÌW” ÌW” ÌW” ÌW’” !”? !9˜” "” "	” ÌX” ÌX” ÌX”( ÌX”) ÌX ”/ ÌX&’” !”? !9” "” "	” ÌY” ÌY” ÌY” ÌY” ÌY” ÌY”  ÌY”" ÌY”( ÌY”* ÌY!”+ ÌY"”- ÌY$”” #” #” #” #–” #” #” $” $” $” $Ü ” #” #” %” %” %”  %”! %”( %"”- %'”. %(”/ %)”0 %*”1 %+”; %5”< %6”ÌB %<”ÌC %=”ÌD %>”ÌE %?”ÌO %ÌI”ÌP %ÌJ”ÌW %ÌQÜ ” #” #” &” &” &” &”  &”' &!”, &&”- &'”. &(”/ &)”0 &*”9 &3”: &4”; &5”< &6”ÌE &?˜” #” #” '” '” '”$ '”% '”+ '%–” #” #” (” (” (” (” #” #” )” )” )” )” )”! )”" )”$ )”) )#”+ )%”, )&”. )(–” #” #” *” *” *”  *Ü ” #” #” +”  +”! +”% +”& + ”- +'”2 +,”3 +-”4 +.”5 +/”6 +0”? +9”Ì@ +:”ÌA +;”ÌB +<”ÌG +ÌA”ÌH +ÌB”ÌS +ÌM—” #” #” ,” ,” ,” ,” ,š” -” -” -” -”  -”+ -'”, -(”- -)”. -*”/ -+’” .
+” .’” #” #”” 0” 0” 0” 0–” 0” 0” 1” 1” 1” 1Ü ” 0” 0” 2” 2” 2”  2”! 2”( 2"”- 2'”. 2(”/ 2)”0 2*”1 2+”; 25”< 26”ÌB 2<”ÌC 2=”ÌD 2>”ÌE 2?”ÌO 2ÌI”ÌP 2ÌJ”ÌW 2ÌQÜ ” 0” 0” 3” 3” 3” 3”  3”' 3!”, 3&”- 3'”. 3(”/ 3)”0 3*”9 33”: 34”; 35”< 36”ÌE 3?˜” 0” 0” 4” 4” 4”$ 4”% 4”+ 4%–” 0” 0” 5” 5” 5” 5” 0” 0” 6” 6” 6” 6” 6”! 6”" 6”$ 6”) 6#”+ 6%”, 6&”. 6(–” 0” 0” 7” 7” 7”  7Ü ” 0” 0” 8”  8”! 8”% 8”& 8 ”- 8'”2 8,”3 8-”4 8.”5 8/”6 80”? 89”Ì@ 8:”ÌA 8;”ÌB 8<”ÌG 8ÌA”ÌH 8ÌB”ÌS 8ÌM—” 0” 0” 9” 9” 9” 9” 9š” :” :” :” :”  :”+ :'”, :(”- :)”. :*”/ :+’” ;
+” ;’” 0” 0”” =” =” =” =–” =” =” >” >” >” >Ü ” =” =” ?” ?” ?”  ?”! ?”( ?"”- ?'”. ?(”/ ?)”0 ?*”1 ?+”; ?5”< ?6”ÌB ?<”ÌC ?=”ÌD ?>”ÌE ??”ÌO ?ÌI”ÌP ?ÌJ”ÌW ?ÌQÜ ” =” =” Ì@” Ì@” Ì@” Ì@”  Ì@”' Ì@!”, Ì@&”- Ì@'”. Ì@(”/ Ì@)”0 Ì@*”9 Ì@3”: Ì@4”; Ì@5”< Ì@6”ÌE Ì@?˜” =” =” ÌA” ÌA” ÌA”$ ÌA”% ÌA”+ ÌA%–” =” =” ÌB” ÌB” ÌB” ÌB” =” =” ÌC” ÌC” ÌC” ÌC” ÌC”! ÌC”" ÌC”$ ÌC”) ÌC#”+ ÌC%”, ÌC&”. ÌC(–” =” =” ÌD” ÌD” ÌD”  ÌDÜ ” =” =” ÌE”  ÌE”! ÌE”% ÌE”& ÌE ”- ÌE'”2 ÌE,”3 ÌE-”4 ÌE.”5 ÌE/”6 ÌE0”? ÌE9”Ì@ ÌE:”ÌA ÌE;”ÌB ÌE<”ÌG ÌEÌA”ÌH ÌEÌB”ÌS ÌEÌM—” =” =” ÌF” ÌF” ÌF” ÌF” ÌFš” ÌG” ÌG” ÌG” ÌG”  ÌG”+ ÌG'”, ÌG(”- ÌG)”. ÌG*”/ ÌG+’” ÌH
+” ÌH’” =” =”” ÌJ” ÌJ” ÌJ” ÌJ–” ÌJ” ÌJ” ÌK” ÌK” ÌK” ÌKÜ ” ÌJ” ÌJ” ÌL” ÌL” ÌL”  ÌL”! ÌL”( ÌL"”- ÌL'”. ÌL(”/ ÌL)”0 ÌL*”1 ÌL+”; ÌL5”< ÌL6”ÌB ÌL<”ÌC ÌL=”ÌD ÌL>”ÌE ÌL?”ÌO ÌLÌI”ÌP ÌLÌJ”ÌW ÌLÌQÜ ” ÌJ” ÌJ” ÌM” ÌM” ÌM” ÌM”  ÌM”' ÌM!”, ÌM&”- ÌM'”. ÌM(”/ ÌM)”0 ÌM*”9 ÌM3”: ÌM4”; ÌM5”< ÌM6”ÌE ÌM?˜” ÌJ” ÌJ” ÌN” ÌN” ÌN”$ ÌN”% ÌN”+ ÌN%–” ÌJ” ÌJ” ÌO” ÌO” ÌO” ÌO” ÌJ” ÌJ” ÌP” ÌP” ÌP” ÌP” ÌP”! ÌP”" ÌP”$ ÌP”) ÌP#”+ ÌP%”, ÌP&”. ÌP(–” ÌJ” ÌJ” ÌQ” ÌQ” ÌQ”  ÌQÜ ” ÌJ” ÌJ” ÌR”  ÌR”! ÌR”% ÌR”& ÌR ”- ÌR'”2 ÌR,”3 ÌR-”4 ÌR.”5 ÌR/”6 ÌR0”? ÌR9”Ì@ ÌR:”ÌA ÌR;”ÌB ÌR<”ÌG ÌRÌA”ÌH ÌRÌB”ÌS ÌRÌM—” ÌJ” ÌJ” ÌS” ÌS” ÌS” ÌS” ÌSš” ÌT” ÌT” ÌT” ÌT”  ÌT”+ ÌT'”, ÌT(”- ÌT)”. ÌT*”/ ÌT+’” ÌU
+” ÌU’” ÌJ” ÌJ’” !”; !9’” "” "	’” Ì[”( Ì["’” Ì\”? Ì\9–” Ì]” Ì]” Ì]” Ì]” Ì]”) Ì]’” Ì[”( Ì["’” Ì\”? Ì\9–” Ì]” Ì]” Ìd” Ìd” Ìd” Ìd’” Ì[”( Ì["’” Ì\”? Ì\9–” Ì]” Ì]” Ìe” Ìe” Ìe”" Ìe’” Ì[”( Ì["’” Ì\”? Ì\9–” Ì]” Ì]” Ìf” Ìf” Ìf” Ìf’” Ì[”( Ì["’” Ì\”? Ì\9™” Ì]” Ì]” Ìg” Ìg” Ìg” Ìg”" Ìg”$ Ìg&”& Ìg(—” Ìh” Ìh” Ìh” Ìh” Ìh”$ Ìh”% Ìh’” Ìi” Ìi’” Ì[”( Ì["’” Ì\”? Ì\9–” Ì]” Ì]” Ìj” Ìj”  Ìj”! Ìj’” Ì[”( Ì["’” Ì\”? Ì\9š” Ì]” Ì]” Ìl” Ìl” Ìl” Ìl”# Ìl”% Ìl”& Ìl”( Ìl’” Ì^”ÌP Ì^ÌDœ” Ì_” Ì_”% Ì_”' Ì_”- Ì_”/ Ì_”3 Ì_!”4 Ì_"”; Ì_)”Ì@ Ì_.”ÌA Ì_/”ÌC Ì_1˜” Ì_”" Ì_”$ Ì_”( Ì_!”) Ì_"”0 Ì_)”5 Ì_.”6 Ì_/˜” Ì_” Ì_”  Ì_”$ Ì_!”% Ì_"”, Ì_)”1 Ì_.”2 Ì_/œ”, Ì`”: Ì`”ÌA Ì`”ÌC Ì`”ÌI Ì`”ÌK Ì`!”ÌO Ì`%”ÌP Ì`&”ÌW Ì`-”Ì\ Ì`2”Ì] Ì`3”Ì_ Ì`5˜” Ì`”" Ì`”$ Ì`!”( Ì`%”) Ì`&”0 Ì`-”5 Ì`2”6 Ì`3˜” Ì`” Ì`”  Ì`!”$ Ì`%”% Ì`&”, Ì`-”1 Ì`2”2 Ì`3œ”, Ìa”6 Ìa”= Ìa”? Ìa”ÌE Ìa”ÌG Ìa”ÌK Ìa!”ÌL Ìa"”ÌS Ìa)”ÌX Ìa.”ÌY Ìa/”Ì[ Ìa1˜” Ìa”" Ìa”$ Ìa”( Ìa!”) Ìa"”0 Ìa)”5 Ìa.”6 Ìa/˜” Ìa” Ìa”  Ìa”$ Ìa!”% Ìa"”, Ìa)”1 Ìa.”2 Ìa/œ”, Ìb”6 Ìb”= Ìb”? Ìb”ÌE Ìb”ÌG Ìb”ÌK Ìb!”ÌL Ìb"”ÌS Ìb)”ÌX Ìb.”ÌY Ìb/”Ì[ Ìb1˜” Ìb”" Ìb”$ Ìb”( Ìb!”) Ìb"”0 Ìb)”5 Ìb.”6 Ìb/˜” Ìb” Ìb”  Ìb”$ Ìb!”% Ìb"”, Ìb)”1 Ìb.”2 Ìb/’” Ì[”$ Ì["’” Ì\”; Ì\9’” Ì]” Ì]’”  ”  
+‘” ÌsÔrF–§version¤file§sources®sourcesContent¥names¨mappingsÀ‘À‘ÀÜ‘”    ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”  	 ‘”  
+ ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”    ‘”  ! ‘”  " ‘”  # ‘”  $ ‘”  % ‘”  & ‘”  ' ‘”  ( ‘”  ) ‘”  * ‘”  + ‘”  , ‘”  - ‘”  . ‘”  / ‘”  0 ‘”  1 ‘”  2 ‘”  3 ‘”  4 ‘”  5 ‘”  6 ‘”  7 ‘”  8 ‘”  9 ‘”  : ‘”  ; ‘”  < ‘”  = ‘”  > ‘”  ? ‘”  Ì@ ‘”  ÌA ‘”  ÌB ‘”  ÌC ‘”  ÌD ‘”  ÌE ‘”  ÌF ‘”  ÌG ‘”  ÌH ‘”  ÌI ‘”  ÌJ ‘”  ÌK ‘”  ÌL ‘”  ÌM ‘”  ÌN ‘”  ÌO ‘”  ÌP ‘”  ÌQ ‘”  ÌR ‘”  ÌS ‘”  ÌT ‘”  ÌU ‘”  ÌV ‘”  ÌW ‘”  ÌX ‘”  ÌY ‘”  ÌZ ‘”  Ì[ ‘”  Ì\ ‘”  Ì] ‘”  Ì^ ‘”  Ì_ ‘”  Ì` ‘”  Ìa ‘”  Ìb ‘”  Ìc ‘”  Ìd ‘”  Ìe ‘”  Ìf ‘”  Ìg ‘”  Ìh ‘”  Ìi ‘”  Ìj ‘”  Ìk ‘”  Ìl ‘”  Ìm ‘”  Ìn ‘”  Ìo ‘”  Ìp ‘”  Ìq ‘”  Ìr ‘”  Ìs ‘”  Ìt ‘”  Ìu ‘”  Ìv ‘”  Ìw ‘”  Ìx ‘”  Ìy ‘”  Ìz ‘”  Ì{ ‘”  Ì| ‘”  Ì} ‘”  Ì~ ‘”  Ì ‘”  Ì€ ‘”  Ì ‘”  Ì‚ ‘”  Ìƒ ‘”  Ì„ ‘”  Ì… ‘”  Ì† ‘”  Ì‡ ‘”  Ìˆ ‘”  Ì‰ ‘”  ÌŠ ‘”  Ì‹ ‘”  ÌŒ ‘”  Ì ‘”  Ì ‘”  Ì ‘”  Ì ‘”  Ì‘ ‘”  Ì’ ‘”  Ì“ ‘”  Ì” ‘”  Ì• ‘”  Ì– ‘”  Ì— ‘”  Ì˜ ‘”  Ì™ ‘”  Ìš ‘”  Ì› ‘”  Ìœ ‘”  Ì ‘”  Ì ‘”  ÌŸ ‘”  Ì  ‘”  Ì¡ ‘”  Ì¢ ‘”  Ì£ ‘”  Ì¤ ‘”  Ì¥ ‘”  Ì¦ ‘”  Ì§ ‘”  Ì¨ ‘”  Ì© ‘”  Ìª ‘”  Ì« ‘”  Ì¬ ‘”  Ì­ ‘”  Ì® ‘”  Ì¯ ‘”  Ì° ‘”  Ì± ‘”  Ì² ‘”  Ì³ ‘”  Ì´ ‘”  Ìµ ‘”  Ì¶ ‘”  Ì· ‘”  Ì¸ ‘”  Ì¹ ‘”  Ìº ‘”  Ì» ‘”  Ì¼ ‘”  Ì½ ‘”  Ì¾ ‘”  Ì¿ ‘”  ÌÀ ‘”  ÌÁ ‘”  ÌÂ ‘”  ÌÃ ‘”  ÌÄ ‘”  ÌÅ ‘”  ÌÆ ‘”  ÌÇ ‘”  ÌÈ ‘”  ÌÉ ‘”  ÌÊ ‘”  ÌË ‘”  ÌÌ ‘”  ÌÍ ‘”  ÌÎ ‘”  ÌÏ ‘”  ÌĞ ‘”  ÌÑ ‘”  ÌÒ ‘”  ÌÓ ‘”  ÌÔ ‘”  ÌÕ ‘”  ÌÖ ‘”  Ì× ‘”  ÌØ ‘”  ÌÙ ‘”  ÌÚ ‘”  ÌÛ ‘”  ÌÜ ‘”  Ìİ ‘”  ÌŞ ‘”  Ìß ‘”  Ìà ‘”  Ìá ‘”  Ìâ ‘”  Ìã ‘”  Ìä ‘”  Ìå ‘”  Ìæ ‘”  Ìç ‘”  Ìè ‘”  Ìé ‘”  Ìê ‘”  Ìë ‘”  Ìì ‘”  Ìí ‘”  Ìî ‘”  Ìï ‘”  Ìğ ‘”  Ìñ ‘”  Ìò ‘”  Ìó ‘”  Ìô ‘”  Ìõ ‘”  Ìö ‘”  Ì÷ ‘”  Ìø ‘”  Ìù ‘”  Ìú ‘”  Ìû ‘”  Ìü ‘”  Ìı ‘”  Ìş ‘”  Ìÿ ‘”  Í  ‘”  Í ÔrG’§missing¦pluginÃ¦genAbcÂÔ  ÔrH”²dynamicImportCache¹exportAllDeclarationCache»exportNamedDeclarationCache«importCache”ÔrI•¤type¥start£endªspecifiers¦source±ImportDeclarationÍ7Íl‘ÔrJ•¤type¥start£end¨imported¥local¯ImportSpecifierÍ@ÍJÔrK”¤type¥start£end¤nameªIdentifierÍ@ÍJªAlarmProbeKªIdentifierÍ@ÍJªAlarmProbeÔrL•¤type¥start£end¥value£raw§LiteralÍRÍk·../component/AlarmProbe¹'../component/AlarmProbe'I±ImportDeclarationÍnÍ£‘J¯ImportSpecifierÍwÍKªIdentifierÍwÍªPetAnimLabKªIdentifierÍwÍªPetAnimLabL§LiteralÍ‰Í¢·../component/PetAnimLab¹'../component/PetAnimLab'I±ImportDeclarationÍ¥ÍÚ‘J¯ImportSpecifierÍ®Í¸KªIdentifierÍ®Í¸ªPetPurrLabKªIdentifierÍ®Í¸ªPetPurrLabL§LiteralÍÀÍÙ·../component/PetPurrLab¹'../component/PetPurrLab'I±ImportDeclarationÍÜÍ‘J¯ImportSpecifierÍåÍóKªIdentifierÍåÍó®VibrationProbeKªIdentifierÍåÍó®VibrationProbeL§LiteralÍûÍ»../component/VibrationProbe½'../component/VibrationProbe'

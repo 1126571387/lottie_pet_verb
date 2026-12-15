@@ -4,7 +4,7 @@
     "type": "entry",
     "description": "$string:module_desc",
     "mainElement": "EntryAbility",
-    // 手表和手机都能跑；Lottie 动画纯本地渲染，不需要任何权限
+    // 手表和手机都能跑；Lottie 动画纯本地渲染
     "deviceTypes": [
       "wearable",
       "phone"
@@ -12,6 +12,16 @@
     "deliveryWithInstall": true,
     "installationFree": false,
     "pages": "$profile:main_pages",
+    // 震动调研：VIBRATE（normal）
+    // 闹钟调研 M1：PUBLISH_AGENT_REMINDER（normal / system_grant），用于查询本应用提醒
+    "requestPermissions": [
+      {
+        "name": "ohos.permission.VIBRATE"
+      },
+      {
+        "name": "ohos.permission.PUBLISH_AGENT_REMINDER"
+      }
+    ],
     "abilities": [
       {
         "name": "EntryAbility",
