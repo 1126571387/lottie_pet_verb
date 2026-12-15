@@ -51,6 +51,11 @@
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.ability.featureAbility.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\ability\\startAbilityParameter.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.bundle.d.ts",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\AlarmProbe.ets",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.wantAgent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\wantAgent\\wantAgentInfo.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.app.ability.wantAgent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\wantAgent\\triggerInfo.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\build-tools\\ets-loader\\declarations\\embedded_component.d.ts"
       ],
       "error": false
@@ -83,6 +88,7 @@
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.app.ability.StartOptions.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\component\\navigation.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.ability.featureAbility.d.ts",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\VibrationProbe.ets",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\build-tools\\ets-loader\\declarations\\folder_stack.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\build-tools\\ets-loader\\declarations\\nav_destination.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\build-tools\\ets-loader\\declarations\\navigation.d.ts"
@@ -120,7 +126,18 @@
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.bundle.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.data.rdb.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.multimodalInput.pointer.d.ts",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\AlarmProbe.ets",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notificationManager.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.wantAgent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.app.ability.wantAgent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notification.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.reminderAgentManager.d.ts",
         "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\oh_modules\\.ohpm\\@ohos+lottie@2.0.38\\oh_modules\\@ohos\\lottie\\index.d.ts",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\PetPurrLab.ets",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.multimedia.audio.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.vibrator.d.ts",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\common\\SnoreSynth.ets",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\VibrationProbe.ets",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\graphics3d\\SceneResources.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\build-tools\\ets-loader\\declarations\\embedded_component.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\build-tools\\ets-loader\\declarations\\image.d.ts",
@@ -137,7 +154,7 @@
       "error": false
     },
     "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\entryability\\EntryAbility.ets": {
-      "mtimeMs": 1796881808153.808,
+      "mtimeMs": 1797319370025.7156,
       "children": [
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.app.ability.AbilityConstant.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.app.ability.UIAbility.d.ts",
@@ -358,6 +375,7 @@
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.resourceManager.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.graphics.drawing.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\arkui\\Graphics.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationContent.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\build-tools\\ets-loader\\declarations\\units.d.ts"
       ],
       "error": false
@@ -401,7 +419,8 @@
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.app.ability.UIAbility.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.arkui.observer.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.app.ability.common.d.ts",
-        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\application\\EmbeddableUIAbilityContext.d.ts"
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\application\\EmbeddableUIAbilityContext.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notificationManager.d.ts"
       ],
       "error": false
     },
@@ -476,6 +495,8 @@
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\application\\PhotoEditorExtensionContext.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.bundle.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.multimodalInput.pointer.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationContent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationRequest.d.ts",
         "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\oh_modules\\.ohpm\\@ohos+lottie@2.0.38\\oh_modules\\@ohos\\lottie\\index.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\build-tools\\ets-loader\\declarations\\common.d.ts",
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.web.webview.d.ts"
@@ -757,8 +778,10 @@
       ],
       "parent": [
         "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.arkui.UIContext.d.ts",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\AlarmProbe.ets",
         "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\PetLottie.ets",
-        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\oh_modules\\.ohpm\\@ohos+lottie@2.0.38\\oh_modules\\@ohos\\lottie\\index.d.ts"
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\oh_modules\\.ohpm\\@ohos+lottie@2.0.38\\oh_modules\\@ohos\\lottie\\index.d.ts",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\VibrationProbe.ets"
       ],
       "error": false
     },
@@ -1535,6 +1558,277 @@
       ],
       "error": false
     },
+    "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\AlarmProbe.ets": {
+      "mtimeMs": 1797319376740.7627,
+      "children": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.app.ability.common.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.app.ability.Want.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.base.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notificationManager.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.reminderAgentManager.d.ts"
+      ],
+      "parent": [
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\pages\\HomeSwiper.ets"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\PetAnimLab.ets": {
+      "mtimeMs": 1797307369548.7185,
+      "children": [
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\PetLottie.ets",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\common\\PetAnimConfig.ets"
+      ],
+      "parent": [
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\pages\\HomeSwiper.ets"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\PetPurrLab.ets": {
+      "mtimeMs": 1797314976327.8618,
+      "children": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.multimedia.audio.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.base.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.vibrator.d.ts",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\PetLottie.ets",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\common\\PurrConfig.ets",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\common\\SnoreSynth.ets"
+      ],
+      "parent": [
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\pages\\HomeSwiper.ets"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\VibrationProbe.ets": {
+      "mtimeMs": 1797315172559,
+      "children": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.app.ability.common.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.window.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.vibrator.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.batteryInfo.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.base.d.ts",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\PetLottie.ets",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\common\\PurrConfig.ets",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\common\\SnoreSynth.ets"
+      ],
+      "parent": [
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\pages\\HomeSwiper.ets"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\pages\\HomeSwiper.ets": {
+      "mtimeMs": 1797319371574.964,
+      "children": [
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\AlarmProbe.ets",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\PetAnimLab.ets",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\PetPurrLab.ets",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\VibrationProbe.ets"
+      ],
+      "parent": [],
+      "error": false
+    },
+    "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notificationManager.d.ts": {
+      "mtimeMs": 1785117205000,
+      "children": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\NotificationCommonDef.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationActionButton.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationContent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationContent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationContent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationContent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationContent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationContent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationContent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationContent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationContent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationContent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationRequest.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationRequest.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationSlot.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationTemplate.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationUserInput.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationRequest.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.base.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\application\\UIAbilityContext.d.ts"
+      ],
+      "parent": [
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\AlarmProbe.ets",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationContent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationRequest.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationSlot.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.reminderAgentManager.d.ts"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.reminderAgentManager.d.ts": {
+      "mtimeMs": 1785117205000,
+      "children": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.base.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notificationManager.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationSlot.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.base.d.ts"
+      ],
+      "parent": [
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\AlarmProbe.ets"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\NotificationCommonDef.d.ts": {
+      "mtimeMs": 1785117205000,
+      "children": [],
+      "parent": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notificationManager.d.ts"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationActionButton.d.ts": {
+      "mtimeMs": 1785117205000,
+      "children": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationUserInput.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.wantAgent.d.ts"
+      ],
+      "parent": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notificationManager.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationRequest.d.ts"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationContent.d.ts": {
+      "mtimeMs": 1785117205000,
+      "children": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.multimedia.image.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\global\\resource.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notificationManager.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notification.d.ts"
+      ],
+      "parent": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notificationManager.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationRequest.d.ts"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationRequest.d.ts": {
+      "mtimeMs": 1785117205000,
+      "children": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.multimedia.image.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notificationManager.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationContent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationActionButton.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationTemplate.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationFlags.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notification.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.wantAgent.d.ts"
+      ],
+      "parent": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notificationManager.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notification.d.ts"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationSlot.d.ts": {
+      "mtimeMs": 1785117205000,
+      "children": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notification.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notificationManager.d.ts"
+      ],
+      "parent": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notificationManager.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notification.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.reminderAgentManager.d.ts"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationTemplate.d.ts": {
+      "mtimeMs": 1785117205000,
+      "children": [],
+      "parent": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notificationManager.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationRequest.d.ts"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationUserInput.d.ts": {
+      "mtimeMs": 1785117205000,
+      "children": [],
+      "parent": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notificationManager.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationActionButton.d.ts"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.wantAgent.d.ts": {
+      "mtimeMs": 1785117205000,
+      "children": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.base.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.app.ability.Want.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\wantAgent\\wantAgentInfo.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\wantAgent\\triggerInfo.d.ts"
+      ],
+      "parent": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationActionButton.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\wantAgent\\wantAgentInfo.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationRequest.d.ts"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\wantAgent\\wantAgentInfo.d.ts": {
+      "mtimeMs": 1785117205000,
+      "children": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.app.ability.wantAgent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.app.ability.Want.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.wantAgent.d.ts"
+      ],
+      "parent": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.wantAgent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.app.ability.wantAgent.d.ts"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\wantAgent\\triggerInfo.d.ts": {
+      "mtimeMs": 1785117205000,
+      "children": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.app.ability.Want.d.ts"
+      ],
+      "parent": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.wantAgent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.app.ability.wantAgent.d.ts"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.app.ability.wantAgent.d.ts": {
+      "mtimeMs": 1785117205000,
+      "children": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.base.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.app.ability.Want.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\wantAgent\\wantAgentInfo.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\wantAgent\\triggerInfo.d.ts"
+      ],
+      "parent": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\wantAgent\\wantAgentInfo.d.ts"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.notification.d.ts": {
+      "mtimeMs": 1785117205000,
+      "children": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.base.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationRequest.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationSlot.d.ts"
+      ],
+      "parent": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationContent.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationRequest.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationSlot.d.ts"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationFlags.d.ts": {
+      "mtimeMs": 1785117205000,
+      "children": [],
+      "parent": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\notification\\notificationRequest.d.ts"
+      ],
+      "error": false
+    },
     "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\PetLottie.ets": {
       "mtimeMs": 1796888848808.533,
       "children": [
@@ -1542,6 +1836,9 @@
         "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\oh_modules\\.ohpm\\@ohos+lottie@2.0.38\\oh_modules\\@ohos\\lottie\\index.d.ts"
       ],
       "parent": [
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\PetAnimLab.ets",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\PetPurrLab.ets",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\VibrationProbe.ets",
         "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\pages\\Index.ets"
       ],
       "error": false
@@ -1550,17 +1847,9 @@
       "mtimeMs": 1796881813017.745,
       "children": [],
       "parent": [
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\PetAnimLab.ets",
         "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\pages\\Index.ets"
       ],
-      "error": false
-    },
-    "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\pages\\Index.ets": {
-      "mtimeMs": 1796888832222.6821,
-      "children": [
-        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\PetLottie.ets",
-        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\common\\PetAnimConfig.ets"
-      ],
-      "parent": [],
       "error": false
     },
     "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\oh_modules\\.ohpm\\@ohos+lottie@2.0.38\\oh_modules\\@ohos\\lottie\\index.d.ts": {
@@ -1573,6 +1862,68 @@
       "parent": [
         "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\PetLottie.ets"
       ],
+      "error": false
+    },
+    "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.multimedia.audio.d.ts": {
+      "mtimeMs": 1785117205000,
+      "children": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.base.d.ts"
+      ],
+      "parent": [
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\PetPurrLab.ets",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\common\\SnoreSynth.ets"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.vibrator.d.ts": {
+      "mtimeMs": 1785117205000,
+      "children": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.base.d.ts"
+      ],
+      "parent": [
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\PetPurrLab.ets",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\VibrationProbe.ets"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\common\\PurrConfig.ets": {
+      "mtimeMs": 1797307307328.0327,
+      "children": [],
+      "parent": [
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\PetPurrLab.ets",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\common\\SnoreSynth.ets",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\VibrationProbe.ets"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\common\\SnoreSynth.ets": {
+      "mtimeMs": 1797314961755.75,
+      "children": [
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.multimedia.audio.d.ts",
+        "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.base.d.ts",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\common\\PurrConfig.ets"
+      ],
+      "parent": [
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\PetPurrLab.ets",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\VibrationProbe.ets"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\api\\@ohos.batteryInfo.d.ts": {
+      "mtimeMs": 1785117205000,
+      "children": [],
+      "parent": [
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\VibrationProbe.ets"
+      ],
+      "error": false
+    },
+    "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\pages\\Index.ets": {
+      "mtimeMs": 1797318779992.479,
+      "children": [
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\component\\PetLottie.ets",
+        "C:\\workspace\\project\\HarmonyOS_Project\\lottie_pet_verb\\entry\\src\\main\\ets\\common\\PetAnimConfig.ets"
+      ],
+      "parent": [],
       "error": false
     },
     "C:\\workspace\\env\\devecostudio_5.0\\devEcoStudio\\DevEco Studio\\sdk\\default\\openharmony\\ets\\build-tools\\ets-loader\\declarations\\action_sheet.d.ts": {

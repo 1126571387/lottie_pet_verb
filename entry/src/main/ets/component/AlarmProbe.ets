@@ -56,40 +56,52 @@ export struct AlarmProbe {
   }
 
   private refreshNotifyEnabled(): void {
-    notificationManager.isNotificationEnabled().then((enabled: boolean): void => {
-      this.notifyEnabled = enabled ? '已开启' : '未开启（发布提醒会报 1700001）';
-    }).catch((err: BusinessError): void => {
-      this.notifyEnabled = `查询失败 ${this.errorText(err)}`;
-    });
+    try {
+      notificationManager.isNotificationEnabled().then((enabled: boolean): void => {
+        this.notifyEnabled = enabled ? '已开启' : '未开启（发布提醒会报 1700001）';
+      }).catch((err: BusinessError): void => {
+        this.notifyEnabled = `查询失败 ${this.errorText(err)}`;
+      });
+    } catch (err) {
+      this.notifyEnabled = `查询异常 ${this.errorText(err as BusinessError)}`;
+    }
   }
 
   /** 查询本应用提醒：证明第三方只能读自己发布的提醒，读不到系统闹钟 */
   private refreshReminders(): void {
-    reminderAgentManager.getAllValidReminders().then((list: reminderAgentManager.ReminderInfo[]): void => {
-      if (list.length === 0) {
-        this.reminderListText = '本应用有效提醒：0 条（读不到系统闹钟/其它应用）';
-        return;
-      }
-      const lines: string[] = list.map((info: reminderAgentManager.ReminderInfo): string => {
-        const req: reminderAgentManager.ReminderRequest = info.reminderReq;
-        const title: string = req.title !== undefined ? req.title : '';
-        return `#${info.reminderId} type=${req.reminderType} ${title}`;
+    try {
+      reminderAgentManager.getAllValidReminders().then((list: reminderAgentManager.ReminderInfo[]): void => {
+        if (list.length === 0) {
+          this.reminderListText = '本应用有效提醒：0 条（读不到系统闹钟/其它应用）';
+          return;
+        }
+        const lines: string[] = list.map((info: reminderAgentManager.ReminderInfo): string => {
+          const req: reminderAgentManager.ReminderRequest = info.reminderReq;
+          const title: string = req.title !== undefined ? req.title : '';
+          return `#${info.reminderId} type=${req.reminderType} ${title}`;
+        });
+        this.reminderListText = `本应用有效提醒：${list.length} 条（仅本应用）\n${lines.join('\n')}`;
+      }).catch((err: BusinessError): void => {
+        this.reminderListText = `查询失败 ${this.errorText(err)}`;
       });
-      this.reminderListText = `本应用有效提醒：${list.length} 条（仅本应用）\n${lines.join('\n')}`;
-    }).catch((err: BusinessError): void => {
-      this.reminderListText = `查询失败 ${this.errorText(err)}`;
-    });
+    } catch (err) {
+      this.reminderListText = `查询异常 ${this.errorText(err as BusinessError)}`;
+    }
   }
 
   /** 试探系统时钟/闹钟是否有响应隐式 Want 的组件 */
   private probeImplicitWant(action: string, label: string): void {
     const want: Want = { action: action };
     this.status = `正在尝试拉起「${label}」…`;
-    this.context.startAbility(want).then((): void => {
-      this.status = `startAbility 接受：${label}（目标已打开）`;
-    }).catch((err: BusinessError): void => {
-      this.status = `拉起「${label}」失败 ${this.errorText(err)}`;
-    });
+    try {
+      this.context.startAbility(want).then((): void => {
+        this.status = `startAbility 接受：${label}（目标已打开）`;
+      }).catch((err: BusinessError): void => {
+        this.status = `拉起「${label}」失败 ${this.errorText(err)}`;
+      });
+    } catch (err) {
+      this.status = `拉起「${label}」异常 ${this.errorText(err as BusinessError)}`;
+    }
   }
 
   private refreshAll(): void {

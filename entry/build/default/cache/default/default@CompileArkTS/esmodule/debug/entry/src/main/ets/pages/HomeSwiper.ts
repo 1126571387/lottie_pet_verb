@@ -9,15 +9,6 @@ import { AlarmProbe } from "@bundle:com.example.lottiepetverb/entry/ets/componen
 import { PetAnimLab } from "@bundle:com.example.lottiepetverb/entry/ets/component/PetAnimLab";
 import { PetPurrLab } from "@bundle:com.example.lottiepetverb/entry/ets/component/PetPurrLab";
 import { VibrationProbe } from "@bundle:com.example.lottiepetverb/entry/ets/component/VibrationProbe";
-interface TabItem {
-    label: string;
-}
-const TABS: TabItem[] = [
-    { label: '动画' },
-    { label: '震动' },
-    { label: '呼噜' },
-    { label: '闹钟' }
-];
 class HomeSwiper extends ViewPU {
     constructor(parent, params, __localStorage, elmtId = -1, paramsLambda = undefined, extraInfo) {
         super(parent, __localStorage, elmtId, extraInfo);
@@ -62,41 +53,79 @@ class HomeSwiper extends ViewPU {
             Column.width('100%');
             Column.height('100%');
             Column.backgroundColor(Color.White);
+            Column.padding({ top: 30 });
         }, Column);
         this.observeComponentCreation2((elmtId, isInitialRender) => {
-            // ---------- 页签（圆屏安全区：整体下移 + 紧凑胶囊 + 左右留白） ----------
+            // ---------- 页签：紧凑胶囊，整行居中，位于圆屏弧线内的安全弦宽区 ----------
             Row.create({ space: 2 });
-            // ---------- 页签（圆屏安全区：整体下移 + 紧凑胶囊 + 左右留白） ----------
+            // ---------- 页签：紧凑胶囊，整行居中，位于圆屏弧线内的安全弦宽区 ----------
             Row.width('100%');
-            // ---------- 页签（圆屏安全区：整体下移 + 紧凑胶囊 + 左右留白） ----------
+            // ---------- 页签：紧凑胶囊，整行居中，位于圆屏弧线内的安全弦宽区 ----------
             Row.justifyContent(FlexAlign.Center);
-            // ---------- 页签（圆屏安全区：整体下移 + 紧凑胶囊 + 左右留白） ----------
-            Row.padding({ top: 4, bottom: 2, left: 14, right: 14 });
+            // ---------- 页签：紧凑胶囊，整行居中，位于圆屏弧线内的安全弦宽区 ----------
+            Row.padding({ top: 2, bottom: 2 });
         }, Row);
         this.observeComponentCreation2((elmtId, isInitialRender) => {
-            ForEach.create();
-            const forEachItemGenFunction = (_item, index: number) => {
-                const item = _item;
-                this.observeComponentCreation2((elmtId, isInitialRender) => {
-                    Text.create(item.label);
-                    Text.fontSize(10);
-                    Text.fontWeight(this.current === index ? FontWeight.Medium : FontWeight.Regular);
-                    Text.fontColor(this.current === index ? '#0A59F7' : '#888888');
-                    Text.textAlign(TextAlign.Center);
-                    Text.height(24);
-                    Text.padding({ left: 7, right: 7 });
-                    Text.borderRadius(12);
-                    Text.backgroundColor(this.current === index ? '#E8F0FE' : Color.Transparent);
-                    Text.onClick((): void => {
-                        this.controller.changeIndex(index);
-                    });
-                }, Text);
-                Text.pop();
-            };
-            this.forEachUpdateFunction(elmtId, TABS, forEachItemGenFunction, undefined, true, false);
-        }, ForEach);
-        ForEach.pop();
-        // ---------- 页签（圆屏安全区：整体下移 + 紧凑胶囊 + 左右留白） ----------
+            Text.create('动画');
+            Text.fontSize(10);
+            Text.fontWeight(this.current === 0 ? FontWeight.Medium : FontWeight.Regular);
+            Text.fontColor(this.current === 0 ? '#0A59F7' : '#888888');
+            Text.textAlign(TextAlign.Center);
+            Text.height(24);
+            Text.padding({ left: 6, right: 6 });
+            Text.borderRadius(12);
+            Text.backgroundColor(this.current === 0 ? '#E8F0FE' : Color.Transparent);
+            Text.onClick((): void => {
+                this.controller.changeIndex(0);
+            });
+        }, Text);
+        Text.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create('震动');
+            Text.fontSize(10);
+            Text.fontWeight(this.current === 1 ? FontWeight.Medium : FontWeight.Regular);
+            Text.fontColor(this.current === 1 ? '#0A59F7' : '#888888');
+            Text.textAlign(TextAlign.Center);
+            Text.height(24);
+            Text.padding({ left: 6, right: 6 });
+            Text.borderRadius(12);
+            Text.backgroundColor(this.current === 1 ? '#E8F0FE' : Color.Transparent);
+            Text.onClick((): void => {
+                this.controller.changeIndex(1);
+            });
+        }, Text);
+        Text.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create('呼噜');
+            Text.fontSize(10);
+            Text.fontWeight(this.current === 2 ? FontWeight.Medium : FontWeight.Regular);
+            Text.fontColor(this.current === 2 ? '#0A59F7' : '#888888');
+            Text.textAlign(TextAlign.Center);
+            Text.height(24);
+            Text.padding({ left: 6, right: 6 });
+            Text.borderRadius(12);
+            Text.backgroundColor(this.current === 2 ? '#E8F0FE' : Color.Transparent);
+            Text.onClick((): void => {
+                this.controller.changeIndex(2);
+            });
+        }, Text);
+        Text.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create('闹钟');
+            Text.fontSize(10);
+            Text.fontWeight(this.current === 3 ? FontWeight.Medium : FontWeight.Regular);
+            Text.fontColor(this.current === 3 ? '#0A59F7' : '#888888');
+            Text.textAlign(TextAlign.Center);
+            Text.height(24);
+            Text.padding({ left: 6, right: 6 });
+            Text.borderRadius(12);
+            Text.backgroundColor(this.current === 3 ? '#E8F0FE' : Color.Transparent);
+            Text.onClick((): void => {
+                this.controller.changeIndex(3);
+            });
+        }, Text);
+        Text.pop();
+        // ---------- 页签：紧凑胶囊，整行居中，位于圆屏弧线内的安全弦宽区 ----------
         Row.pop();
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             // ---------- 滑动区 ----------
@@ -121,14 +150,14 @@ class HomeSwiper extends ViewPU {
             Swiper.layoutWeight(1);
             // ---------- 滑动区 ----------
             // Swiper 默认支持手势左右滑动；loop(false) 避免首页可以向左滑到震动页的循环错觉
-            Swiper.padding({ bottom: 6 });
+            Swiper.padding({ bottom: 8 });
         }, Swiper);
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
                 if (isInitialRender) {
                     let componentCall = new 
                     // active：不可见的页面暂停 Lottie / 停止呼噜 / 停止 F9 长跑，避免后台动画、振动和声音污染测试
-                    PetAnimLab(this, { active: this.current === 0 }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/pages/HomeSwiper.ets", line: 69, col: 9 });
+                    PetAnimLab(this, { active: this.current === 0 }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/pages/HomeSwiper.ets", line: 96, col: 9 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -147,7 +176,7 @@ class HomeSwiper extends ViewPU {
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
                 if (isInitialRender) {
-                    let componentCall = new VibrationProbe(this, { active: this.current === 1 }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/pages/HomeSwiper.ets", line: 70, col: 9 });
+                    let componentCall = new VibrationProbe(this, { active: this.current === 1 }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/pages/HomeSwiper.ets", line: 97, col: 9 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -166,7 +195,7 @@ class HomeSwiper extends ViewPU {
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
                 if (isInitialRender) {
-                    let componentCall = new PetPurrLab(this, { active: this.current === 2 }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/pages/HomeSwiper.ets", line: 71, col: 9 });
+                    let componentCall = new PetPurrLab(this, { active: this.current === 2 }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/pages/HomeSwiper.ets", line: 98, col: 9 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -185,7 +214,7 @@ class HomeSwiper extends ViewPU {
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
                 if (isInitialRender) {
-                    let componentCall = new AlarmProbe(this, { active: this.current === 3 }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/pages/HomeSwiper.ets", line: 72, col: 9 });
+                    let componentCall = new AlarmProbe(this, { active: this.current === 3 }, undefined, elmtId, () => { }, { page: "entry/src/main/ets/pages/HomeSwiper.ets", line: 99, col: 9 });
                     ViewPU.create(componentCall);
                     let paramsLambda = () => {
                         return {
